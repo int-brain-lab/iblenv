@@ -54,6 +54,7 @@ IBL has released a suite of tools to process and visualize our data.
    :caption: Datasets - Collaboration
    :maxdepth: 1
 
+   notebooks_external/2026_data_release_electra
    notebooks_external/2025_data_release_brainwidemap
    notebooks_external/2024_data_release_repro_ephys
    notebooks_external/2021_data_release_behavior
