@@ -53,6 +53,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Datasets - Collaboration</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/2026_data_release_electra.html">2026 - ElectRA, the electrophysiological atlas of the mouse brain</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/2025_data_release_brainwidemap.html">2025 - Brain Wide Map</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/2024_data_release_repro_ephys.html">2024 - Reproducible Ephys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/2021_data_release_behavior.html">2021 - Behavior</a></li>
@@ -69,8 +70,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../../02_installation.html">Installation of IBL Unified Environment</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/data_structure.html">Get to know the datasets and folder structure</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/data_download.html">Setting up credentials</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/data_download.html#Explore-and-download-data-using-the-ONE-api">Explore and download data using the ONE-api</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/data_download.html">Explore and download data using the ONE-api</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../loading_examples.html">Loading Data</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Miscellaneous</span></p>
@@ -655,14 +655,83 @@
 
 
 
+<div class="viewcode-block" id="get_protocol_entry">
+<a class="viewcode-back" href="../../../../_autosummary/ibllib.io.extractors.ephys_fpga.html#ibllib.io.extractors.ephys_fpga.get_protocol_entry">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_protocol_entry</span><span class="p">(</span><span class="n">acquisition_description</span><span class="p">,</span> <span class="n">protocol_number</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Return the experiment description task entry of a given protocol number.</span>
+
+<span class="sd">    The protocol number is the task's position in the 'tasks' list, unless overridden by the</span>
+<span class="sd">    entry's 'protocol_number' key.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    acquisition_description : dict</span>
+<span class="sd">        The experiment description data.</span>
+<span class="sd">    protocol_number : int</span>
+<span class="sd">        The order that the protocol was run in, counted from 0.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str, None</span>
+<span class="sd">        The task protocol name, or None if not found.</span>
+<span class="sd">    dict, None</span>
+<span class="sd">        The task entry (a reference, i.e. not a copy), or None if not found.</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">task</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">acquisition_description</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'tasks'</span><span class="p">,</span> <span class="p">[])):</span>
+        <span class="p">((</span><span class="n">protocol</span><span class="p">,</span> <span class="n">info</span><span class="p">),)</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">info</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'protocol_number'</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="o">==</span> <span class="n">protocol_number</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">protocol</span><span class="p">,</span> <span class="n">info</span>
+    <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="sends_protocol_spacer">
+<a class="viewcode-back" href="../../../../_autosummary/ibllib.io.extractors.ephys_fpga.html#ibllib.io.extractors.ephys_fpga.sends_protocol_spacer">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">sends_protocol_spacer</span><span class="p">(</span><span class="n">session_path</span><span class="p">,</span> <span class="n">protocol</span><span class="p">,</span> <span class="n">collection</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Whether a task protocol is expected to have sent a spacer at the start.</span>
+
+<span class="sd">    Spacers are sent by Bpod at the start of each protocol from iblrig v8. Between iblrig v8.1.0</span>
+<span class="sd">    and v8.19.0 the spacers were sent in `ChoiceWorldSession._run`, which the passiveChoiceWorld</span>
+<span class="sd">    task overrides, therefore these passive protocols do not have a spacer.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    session_path : str, pathlib.Path</span>
+<span class="sd">        The absolute session path, i.e. '/path/to/subject/yyyy-mm-dd/nnn'.</span>
+<span class="sd">    protocol : str</span>
+<span class="sd">        The task protocol name, e.g. '_iblrig_tasks_passiveChoiceWorld'.</span>
+<span class="sd">    collection : str</span>
+<span class="sd">        The raw task data collection, e.g. 'raw_task_data_01'.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    bool</span>
+<span class="sd">        False if the protocol is not expected to have sent a spacer.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="s1">'passive'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">protocol</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="n">settings</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">load_settings</span><span class="p">(</span><span class="n">session_path</span><span class="p">,</span> <span class="n">task_collection</span><span class="o">=</span><span class="n">collection</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">rig_version</span> <span class="o">=</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'IBLRIG_VERSION'</span><span class="p">)</span> <span class="ow">or</span> <span class="s1">''</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">version</span><span class="o">.</span><span class="n">InvalidVersion</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="ow">not</span> <span class="p">(</span><span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s1">'8.1.0'</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">rig_version</span> <span class="o">&lt;</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s1">'8.19.0'</span><span class="p">))</span></div>
+
+
+
 <div class="viewcode-block" id="get_protocol_period">
 <a class="viewcode-back" href="../../../../_autosummary/ibllib.io.extractors.ephys_fpga.html#ibllib.io.extractors.ephys_fpga.get_protocol_period">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">get_protocol_period</span><span class="p">(</span><span class="n">session_path</span><span class="p">,</span> <span class="n">protocol_number</span><span class="p">,</span> <span class="n">bpod_sync</span><span class="p">,</span> <span class="n">exclude_empty_periods</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">include_spacer</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_protocol_period</span><span class="p">(</span><span class="n">session_path</span><span class="p">,</span> <span class="n">protocol_number</span><span class="p">,</span> <span class="n">bpod_sync</span><span class="p">,</span> <span class="n">exclude_empty_periods</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">include_spacer</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Return the start and end time of the protocol number.</span>
 
 <span class="sd">    Note that the start time is the start of the spacer pulses and the end time is either None</span>
 <span class="sd">    if the protocol is the final one, or the start of the next spacer.</span>
+
+<span class="sd">    If the protocol's experiment description entry contains a 'protocol_period' key (e.g. because</span>
+<span class="sd">    it was determined without the spacers on a previous extraction), this is returned instead.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -673,40 +742,80 @@
 <span class="sd">    bpod_sync : dict</span>
 <span class="sd">        The sync times and polarities for Bpod BNC1.</span>
 <span class="sd">    exclude_empty_periods : bool</span>
-<span class="sd">        When true, spacers are ignored if no bpod pulses are detected between periods.</span>
+<span class="sd">        When true, spacers are ignored if no bpod pulses are detected between periods. If the</span>
+<span class="sd">        experiment description is present, these are only ignored if more spacers than expected</span>
+<span class="sd">        are detected.</span>
 <span class="sd">    include_spacer : bool</span>
 <span class="sd">        When true, the start time returned is the start of the spacer pulse.</span>
 <span class="sd">        If false, the start time is the end of the spacer pulse and the end time is the start</span>
 <span class="sd">        of the next spacer pulse.</span>
+<span class="sd">    strict : bool</span>
+<span class="sd">        If true, the number of detected spacers must match the number expected from the</span>
+<span class="sd">        experiment description. If false, the spacers (excluding empty periods) are simply</span>
+<span class="sd">        assigned to the protocols in order, which may return the wrong period if a spacer is</span>
+<span class="sd">        missing or a protocol was aborted. The period should therefore be validated.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    float</span>
+<span class="sd">    float, None</span>
 <span class="sd">        The time of the detected spacer for the protocol number.</span>
 <span class="sd">    float, None</span>
 <span class="sd">        The time of the next detected spacer or None if this is the last protocol run.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    AssertionError</span>
+<span class="sd">        The number of detected spacers does not match the number expected from the experiment</span>
+<span class="sd">        description, or the protocol is not expected to have a spacer.</span>
 <span class="sd">    """</span>
+    <span class="n">acquisition_description</span> <span class="o">=</span> <span class="n">session_params</span><span class="o">.</span><span class="n">read_params</span><span class="p">(</span><span class="n">session_path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">acquisition_description</span><span class="p">:</span>
+        <span class="n">protocol</span><span class="p">,</span> <span class="n">entry</span> <span class="o">=</span> <span class="n">get_protocol_entry</span><span class="p">(</span><span class="n">acquisition_description</span><span class="p">,</span> <span class="n">protocol_number</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">period</span> <span class="o">:=</span> <span class="p">(</span><span class="n">entry</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'protocol_period'</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">_logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Using protocol </span><span class="si">%i</span><span class="s1"> period from experiment description: </span><span class="si">%s</span><span class="s1">'</span><span class="p">,</span> <span class="n">protocol_number</span><span class="p">,</span> <span class="n">period</span><span class="p">)</span>
+            <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">period</span><span class="p">)</span>
+
     <span class="c1"># The spacers are TTLs generated by Bpod at the start of each protocol</span>
     <span class="n">sp</span> <span class="o">=</span> <span class="n">Spacer</span><span class="p">()</span>
     <span class="n">all_spacer_times</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">find_spacers_from_fronts</span><span class="p">(</span><span class="n">bpod_sync</span><span class="p">)</span>
     <span class="n">spacer_length</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">sp</span><span class="o">.</span><span class="n">generate_template</span><span class="p">(</span><span class="n">fs</span><span class="o">=</span><span class="mi">1000</span><span class="p">))</span> <span class="o">/</span> <span class="mi">1000</span>
-    <span class="n">periods</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="n">all_spacer_times</span> <span class="o">+</span> <span class="n">spacer_length</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">all_spacer_times</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">]]</span>
-    <span class="k">if</span> <span class="n">exclude_empty_periods</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">exclude_empty_periods</span> <span class="ow">and</span> <span class="n">all_spacer_times</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
         <span class="c1"># Drop dud protocol spacers (those without any bpod pulses after the spacer)</span>
+        <span class="n">periods</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="n">all_spacer_times</span> <span class="o">+</span> <span class="n">spacer_length</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">all_spacer_times</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">]]</span>
         <span class="n">valid</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">((</span><span class="n">bpod_sync</span><span class="p">[</span><span class="s1">'times'</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">pp</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">bpod_sync</span><span class="p">[</span><span class="s1">'times'</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">pp</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span> <span class="k">for</span> <span class="n">pp</span> <span class="ow">in</span> <span class="n">periods</span><span class="p">]</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">valid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">all_spacer_times</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
     <span class="n">spacer_times</span> <span class="o">=</span> <span class="n">all_spacer_times</span><span class="p">[</span><span class="n">valid</span><span class="p">]</span>
-    <span class="c1"># Ensure that the number of detected spacers matched the number of expected tasks</span>
-    <span class="k">if</span> <span class="n">acquisition_description</span> <span class="o">:=</span> <span class="n">session_params</span><span class="o">.</span><span class="n">read_params</span><span class="p">(</span><span class="n">session_path</span><span class="p">):</span>
-        <span class="n">n_tasks</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">acquisition_description</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'tasks'</span><span class="p">,</span> <span class="p">[]))</span>
-        <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">spacer_times</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">protocol_number</span><span class="p">,</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s1">'expected </span><span class="si">{</span><span class="n">n_tasks</span><span class="si">}</span><span class="s1"> spacers, found only </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">spacer_times</span><span class="p">)</span><span class="si">}</span><span class="s1"> - can not return protocol number </span><span class="si">{</span><span class="n">protocol_number</span><span class="si">}</span><span class="s1">.'</span>
-        <span class="p">)</span>
+    <span class="c1"># Ensure that the number of detected spacers matches the number of expected spacers</span>
+    <span class="k">if</span> <span class="n">acquisition_description</span> <span class="ow">and</span> <span class="n">strict</span><span class="p">:</span>
+        <span class="n">tasks</span> <span class="o">=</span> <span class="p">[</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">items</span><span class="p">()))</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">acquisition_description</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'tasks'</span><span class="p">,</span> <span class="p">[])]</span>
+        <span class="n">n_tasks</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">tasks</span><span class="p">)</span>
         <span class="k">assert</span> <span class="n">n_tasks</span> <span class="o">&gt;</span> <span class="n">protocol_number</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s1">'protocol number must be between 0 and </span><span class="si">{</span><span class="n">n_tasks</span><span class="si">}</span><span class="s1">'</span>
+        <span class="c1"># Whether each protocol, in the order they were run, is expected to have sent a spacer</span>
+        <span class="n">sends</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_tasks</span><span class="p">):</span>
+            <span class="n">name</span><span class="p">,</span> <span class="n">info</span> <span class="o">=</span> <span class="n">get_protocol_entry</span><span class="p">(</span><span class="n">acquisition_description</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
+            <span class="k">assert</span> <span class="n">name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="sa">f</span><span class="s1">'protocol number </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s1"> not found in experiment description'</span>
+            <span class="n">sends</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sends_protocol_spacer</span><span class="p">(</span><span class="n">session_path</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">info</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'collection'</span><span class="p">,</span> <span class="sa">f</span><span class="s1">'raw_task_data_</span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s1">02</span><span class="si">}</span><span class="s1">'</span><span class="p">)))</span>
+        <span class="k">assert</span> <span class="n">sends</span><span class="p">[</span><span class="n">protocol_number</span><span class="p">],</span> <span class="sa">f</span><span class="s1">'protocol </span><span class="si">{</span><span class="n">protocol_number</span><span class="si">}</span><span class="s1"> (</span><span class="si">{</span><span class="n">protocol</span><span class="si">}</span><span class="s1">) is not expected to have a spacer'</span>
+        <span class="c1"># Only drop empty periods if there are more spacers than expected: passive protocols may</span>
+        <span class="c1"># send a spacer without any further Bpod pulses</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">all_spacer_times</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">sends</span><span class="p">):</span>
+            <span class="n">spacer_times</span> <span class="o">=</span> <span class="n">all_spacer_times</span>
+        <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">spacer_times</span><span class="p">)</span> <span class="o">==</span> <span class="nb">sum</span><span class="p">(</span><span class="n">sends</span><span class="p">),</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s1">'expected </span><span class="si">{</span><span class="nb">sum</span><span class="p">(</span><span class="n">sends</span><span class="p">)</span><span class="si">}</span><span class="s1"> spacers, found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">spacer_times</span><span class="p">)</span><span class="si">}</span><span class="s1"> - can not determine protocol </span><span class="si">{</span><span class="n">protocol_number</span><span class="si">}</span><span class="s1"> period'</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">sum</span><span class="p">(</span><span class="n">sends</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">n_tasks</span><span class="p">:</span>
+            <span class="n">_logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s1">'Protocol(s) </span><span class="si">%s</span><span class="s1"> not expected to have spacers (passive protocol with iblrig &lt; 8.19.0)'</span><span class="p">,</span>
+                <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">sends</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">x</span><span class="p">],</span>
+            <span class="p">)</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="n">spacer_times</span><span class="p">[</span><span class="nb">sum</span><span class="p">(</span><span class="n">sends</span><span class="p">[:</span><span class="n">protocol_number</span><span class="p">])]</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="k">assert</span> <span class="n">protocol_number</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">spacer_times</span><span class="p">)</span>
-    <span class="n">start</span> <span class="o">=</span> <span class="n">spacer_times</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">protocol_number</span><span class="p">)]</span>
+        <span class="k">assert</span> <span class="n">protocol_number</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">spacer_times</span><span class="p">),</span> <span class="sa">f</span><span class="s1">'found only </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">spacer_times</span><span class="p">)</span><span class="si">}</span><span class="s1"> spacers'</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="n">spacer_times</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">protocol_number</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="n">acquisition_description</span><span class="p">:</span>
+            <span class="n">_logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">'Protocol </span><span class="si">%i</span><span class="s1"> period assigned without checking the number of spacers'</span><span class="p">,</span> <span class="n">protocol_number</span><span class="p">)</span>
     <span class="n">i</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">all_spacer_times</span> <span class="o">==</span> <span class="n">start</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">include_spacer</span><span class="p">:</span>
         <span class="n">start</span> <span class="o">+=</span> <span class="n">spacer_length</span>
@@ -801,6 +910,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">bpod2fpga</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span> <span class="o">=</span> <span class="n">bpod_trials</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">frame2ttl</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">audio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">protocol_period</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># (tmin, tmax) if the protocol period was determined without spacers</span>
         <span class="k">if</span> <span class="n">bpod_extractor</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">bpod_extractor</span> <span class="o">=</span> <span class="n">bpod_extractor</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_update_var_names</span><span class="p">()</span>
@@ -896,6 +1006,154 @@
         <span class="k">return</span> <span class="n">get_sync_and_chn_map</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">session_path</span><span class="p">,</span> <span class="n">sync_collection</span><span class="p">)</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_get_protocol_period</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="n">bpod</span><span class="p">,</span> <span class="n">protocol_number</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Determine and validate the protocol period.</span>
+
+<span class="sd">        The protocol spacers (see `get_protocol_period`) are used if their number matches the</span>
+<span class="sd">        experiment description. Otherwise the spacers are assigned to the protocols in order,</span>
+<span class="sd">        and finally the trial start TTLs are used (see `_protocol_period_from_trial_starts`).</span>
+<span class="sd">        Each period is validated by the number of Bpod trial TTLs it contains. If the period was</span>
+<span class="sd">        not determined from the spacers, it is recorded in the `protocol_period` attribute so that</span>
+<span class="sd">        it may be stored in the experiment description.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        sync : dict</span>
+<span class="sd">            The DAQ sync times, polarities and channels.</span>
+<span class="sd">        chmap : dict</span>
+<span class="sd">            The DAQ channel map.</span>
+<span class="sd">        bpod : dict</span>
+<span class="sd">            The Bpod channel sync times and polarities.</span>
+<span class="sd">        protocol_number : int</span>
+<span class="sd">            The order that the protocol was run in, counted from 0.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        float, None</span>
+<span class="sd">            The protocol start time.</span>
+<span class="sd">        float, None</span>
+<span class="sd">            The protocol end time.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            No valid protocol period was found.</span>
+<span class="sd">        """</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">from_spacers</span><span class="p">(</span><span class="n">strict</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">get_protocol_period</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">session_path</span><span class="p">,</span> <span class="n">protocol_number</span><span class="p">,</span> <span class="n">bpod</span><span class="p">,</span> <span class="n">include_spacer</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="n">strict</span><span class="p">)</span>
+
+        <span class="n">methods</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">(</span><span class="s1">'spacers'</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">from_spacers</span><span class="p">(</span><span class="kc">True</span><span class="p">)),</span>
+            <span class="p">(</span><span class="s1">'spacers (unchecked)'</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">from_spacers</span><span class="p">(</span><span class="kc">False</span><span class="p">)),</span>
+            <span class="p">(</span><span class="s1">'trial start TTLs'</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_protocol_period_from_trial_starts</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)),</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">method</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">methods</span><span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">tmin</span><span class="p">,</span> <span class="n">tmax</span> <span class="o">=</span> <span class="n">method</span><span class="p">()</span>
+            <span class="k">except</span> <span class="p">(</span><span class="ne">AssertionError</span><span class="p">,</span> <span class="ne">IndexError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">ex</span><span class="p">:</span>
+                <span class="c1"># e.g. the spacer was sent before the DAQ recording started, or not sent at all</span>
+                <span class="n">_logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">'Failed to find protocol </span><span class="si">%i</span><span class="s1"> period from </span><span class="si">%s</span><span class="s1">: </span><span class="si">%s</span><span class="s1">'</span><span class="p">,</span> <span class="n">protocol_number</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">ex</span><span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validate_protocol_period</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="n">tmin</span><span class="p">,</span> <span class="n">tmax</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">i</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="n">_logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">'Protocol </span><span class="si">%i</span><span class="s1"> period determined from </span><span class="si">%s</span><span class="s1">'</span><span class="p">,</span> <span class="n">protocol_number</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+                    <span class="c1"># Record the period so that it may be stored in the experiment description</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">protocol_period</span> <span class="o">=</span> <span class="p">(</span><span class="n">tmin</span><span class="p">,</span> <span class="n">tmax</span><span class="p">)</span>
+                <span class="k">return</span> <span class="n">tmin</span><span class="p">,</span> <span class="n">tmax</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Failed to find a valid period for protocol </span><span class="si">{</span><span class="n">protocol_number</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_protocol_period</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="n">tmin</span><span class="p">,</span> <span class="n">tmax</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Check that the number of Bpod trial TTLs within the protocol period matches the Bpod data.</span>
+
+<span class="sd">        Either the trial start or trial end TTLs are used, whichever count is closest to the number</span>
+<span class="sd">        of Bpod trials, as the short trial start TTLs are often missed at low sampling rates. TTLs</span>
+<span class="sd">        are frequently missed but rarely spurious, therefore the period is rejected if it contains</span>
+<span class="sd">        more than a few extra TTLs (e.g. when it includes another protocol), or less than half the</span>
+<span class="sd">        expected number (e.g. when it is that of an aborted run of the same protocol).</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        sync : dict</span>
+<span class="sd">            The DAQ sync times, polarities and channels.</span>
+<span class="sd">        chmap : dict</span>
+<span class="sd">            The DAQ channel map.</span>
+<span class="sd">        tmin, tmax : float, None</span>
+<span class="sd">            The protocol period. None means unbounded.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bool</span>
+<span class="sd">            False if the period contains more than max(10, 10%) extra trial TTLs, or fewer than</span>
+<span class="sd">            max(10, 50%) of the expected number. True if the counts are similar, or if the trial</span>
+<span class="sd">            TTLs can't be detected.</span>
+<span class="sd">        """</span>
+        <span class="n">n_trials</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">[</span><span class="s1">'intervals'</span><span class="p">])</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">intervals</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_bpod_event_times</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">ex</span><span class="p">:</span>
+            <span class="n">_logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">'Failed to validate protocol period: </span><span class="si">%s</span><span class="s1">'</span><span class="p">,</span> <span class="n">ex</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="n">tmin</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span> <span class="k">if</span> <span class="n">tmin</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">tmin</span>
+        <span class="n">tmax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span> <span class="k">if</span> <span class="n">tmax</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">tmax</span>
+        <span class="n">counts</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">v</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">tmin</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">v</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">tmax</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">intervals</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'trial_start'</span><span class="p">,</span> <span class="s1">'trial_end'</span><span class="p">)</span> <span class="ow">and</span> <span class="n">v</span><span class="o">.</span><span class="n">size</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">v</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]))</span>
+        <span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">counts</span><span class="p">:</span>
+            <span class="n">_logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">'No Bpod trial TTLs detected; protocol period not validated'</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="n">n_ttl</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">counts</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="n">n_trials</span><span class="p">))</span>
+        <span class="c1"># Missed TTLs are common whereas spurious ones are rare, so we are stricter on extra TTLs</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">n_ttl</span> <span class="o">-</span> <span class="n">n_trials</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">max</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="n">n_trials</span> <span class="o">/</span> <span class="mi">10</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">n_trials</span> <span class="o">-</span> <span class="n">n_ttl</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">max</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="n">n_trials</span> <span class="o">/</span> <span class="mi">2</span><span class="p">):</span>
+            <span class="n">_logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s1">'Protocol period (</span><span class="si">%s</span><span class="s1">, </span><span class="si">%s</span><span class="s1">) contains </span><span class="si">%i</span><span class="s1"> trial TTLs; expected </span><span class="si">%i</span><span class="s1">'</span><span class="p">,</span> <span class="n">tmin</span><span class="p">,</span> <span class="n">tmax</span><span class="p">,</span> <span class="n">n_ttl</span><span class="p">,</span> <span class="n">n_trials</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">n_ttl</span> <span class="o">-</span> <span class="n">n_trials</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">n_trials</span> <span class="o">/</span> <span class="mi">10</span><span class="p">:</span>
+            <span class="n">_logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">'Protocol period (</span><span class="si">%s</span><span class="s1">, </span><span class="si">%s</span><span class="s1">) contains </span><span class="si">%i</span><span class="s1"> trial TTLs; expected </span><span class="si">%i</span><span class="s1">'</span><span class="p">,</span> <span class="n">tmin</span><span class="p">,</span> <span class="n">tmax</span><span class="p">,</span> <span class="n">n_ttl</span><span class="p">,</span> <span class="n">n_trials</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_protocol_period_from_trial_starts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Estimate the protocol period by aligning the Bpod trial start times to the trial start TTLs.</span>
+
+<span class="sd">        Used for sessions without protocol spacers (or where they were not recorded). This will</span>
+<span class="sd">        exclude any passive signals at the end of the session (e.g. in ephysChoiceWorld) that tend</span>
+<span class="sd">        to ruin the final trial extraction.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        sync : dict</span>
+<span class="sd">            The DAQ sync times, polarities and channels.</span>
+<span class="sd">        chmap : dict</span>
+<span class="sd">            The DAQ channel map.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        float, None</span>
+<span class="sd">            The protocol start time, or None if the alignment failed.</span>
+<span class="sd">        float, None</span>
+<span class="sd">            The protocol end time, or None if the alignment failed.</span>
+<span class="sd">        """</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">trial_ints</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_bpod_event_times</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="n">t_trial_start</span> <span class="o">=</span> <span class="n">trial_ints</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'trial_start'</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">]]))[:,</span> <span class="mi">0</span><span class="p">]</span>
+        <span class="n">bpod_start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">[</span><span class="s1">'intervals'</span><span class="p">][:,</span> <span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">t_trial_start</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">bpod_start</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">:</span>  <span class="c1"># if least half the trial start TTLs detected</span>
+            <span class="n">_logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">'Attempting to get protocol period from aligning trial start TTLs'</span><span class="p">)</span>
+            <span class="n">fcn</span><span class="p">,</span> <span class="o">*</span><span class="n">_</span> <span class="o">=</span> <span class="n">sync_timestamps</span><span class="p">(</span><span class="n">bpod_start</span><span class="p">,</span> <span class="n">t_trial_start</span><span class="p">)</span>
+            <span class="n">buffer</span> <span class="o">=</span> <span class="mf">2.5</span>  <span class="c1"># the number of seconds to include before/after task</span>
+            <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">fcn</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">[</span><span class="s1">'intervals'</span><span class="p">]</span><span class="o">.</span><span class="n">flat</span><span class="p">[[</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">]])</span>
+            <span class="c1"># NB: The following was added by k1o0 in commit b31d14e5113180b50621c985b2f230ba84da1dd3</span>
+            <span class="c1"># however it is not clear why this was necessary and it appears to defeat the purpose of</span>
+            <span class="c1"># removing the passive protocol part from the final trial extraction in ephysChoiceWorld.</span>
+            <span class="c1">#   tmin = min(sync['times'][0], start - buffer)</span>
+            <span class="c1">#   tmax = max(sync['times'][-1], end + buffer)</span>
+            <span class="k">return</span> <span class="n">start</span> <span class="o">-</span> <span class="n">buffer</span><span class="p">,</span> <span class="n">end</span> <span class="o">+</span> <span class="n">buffer</span>
+        <span class="c1"># This type of alignment fails for some sessions, e.g. mesoscope</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_extract</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">sync</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">chmap</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">sync_collection</span><span class="o">=</span><span class="s1">'raw_ephys_data'</span><span class="p">,</span> <span class="n">task_collection</span><span class="o">=</span><span class="s1">'raw_behavior_data'</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
@@ -966,30 +1224,11 @@
         <span class="c1"># Get the spacer times for this protocol</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">arg</span> <span class="ow">in</span> <span class="n">kwargs</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'tmin'</span><span class="p">,</span> <span class="s1">'tmax'</span><span class="p">)):</span>
             <span class="n">tmin</span><span class="p">,</span> <span class="n">tmax</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'tmin'</span><span class="p">),</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'tmax'</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="p">(</span><span class="n">protocol_number</span> <span class="o">:=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'protocol_number'</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># look for spacer</span>
-            <span class="c1"># The spacers are TTLs generated by Bpod at the start of each protocol</span>
-            <span class="n">tmin</span><span class="p">,</span> <span class="n">tmax</span> <span class="o">=</span> <span class="n">get_protocol_period</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">session_path</span><span class="p">,</span> <span class="n">protocol_number</span><span class="p">,</span> <span class="n">bpod</span><span class="p">,</span> <span class="n">include_spacer</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'protocol_number'</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># look for spacer</span>
+            <span class="n">tmin</span><span class="p">,</span> <span class="n">tmax</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_protocol_period</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="n">bpod</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="c1"># Older sessions don't have protocol spacers so we sync the Bpod intervals here to</span>
-            <span class="c1"># find the approximate end time of the protocol (this will exclude the passive signals</span>
-            <span class="c1"># in ephysChoiceWorld that tend to ruin the final trial extraction).</span>
-            <span class="n">_</span><span class="p">,</span> <span class="n">trial_ints</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_bpod_event_times</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-            <span class="n">t_trial_start</span> <span class="o">=</span> <span class="n">trial_ints</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'trial_start'</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">]]))[:,</span> <span class="mi">0</span><span class="p">]</span>
-            <span class="n">bpod_start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">[</span><span class="s1">'intervals'</span><span class="p">][:,</span> <span class="mi">0</span><span class="p">]</span>
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">t_trial_start</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">bpod_start</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">:</span>  <span class="c1"># if least half the trial start TTLs detected</span>
-                <span class="n">_logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">'Attempting to get protocol period from aligning trial start TTLs'</span><span class="p">)</span>
-                <span class="n">fcn</span><span class="p">,</span> <span class="o">*</span><span class="n">_</span> <span class="o">=</span> <span class="n">sync_timestamps</span><span class="p">(</span><span class="n">bpod_start</span><span class="p">,</span> <span class="n">t_trial_start</span><span class="p">)</span>
-                <span class="n">buffer</span> <span class="o">=</span> <span class="mf">2.5</span>  <span class="c1"># the number of seconds to include before/after task</span>
-                <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">fcn</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">[</span><span class="s1">'intervals'</span><span class="p">]</span><span class="o">.</span><span class="n">flat</span><span class="p">[[</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">]])</span>
-                <span class="c1"># NB: The following was added by k1o0 in commit b31d14e5113180b50621c985b2f230ba84da1dd3</span>
-                <span class="c1"># however it is not clear why this was necessary and it appears to defeat the purpose of</span>
-                <span class="c1"># removing the passive protocol part from the final trial extraction in ephysChoiceWorld.</span>
-                <span class="c1">#   tmin = min(sync['times'][0], start - buffer)</span>
-                <span class="c1">#   tmax = max(sync['times'][-1], end + buffer)</span>
-                <span class="n">tmin</span> <span class="o">=</span> <span class="n">start</span> <span class="o">-</span> <span class="n">buffer</span>
-                <span class="n">tmax</span> <span class="o">=</span> <span class="n">end</span> <span class="o">+</span> <span class="n">buffer</span>
-            <span class="k">else</span><span class="p">:</span>  <span class="c1"># This type of alignment fails for some sessions, e.g. mesoscope</span>
-                <span class="n">tmin</span> <span class="o">=</span> <span class="n">tmax</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">tmin</span><span class="p">,</span> <span class="n">tmax</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_protocol_period_from_trial_starts</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_validate_protocol_period</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="n">tmin</span><span class="p">,</span> <span class="n">tmax</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>  <span class="c1"># log only</span>
 
         <span class="c1"># Remove unnecessary data from sync</span>
         <span class="n">selection</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">logical_and</span><span class="p">(</span>
@@ -1678,17 +1917,98 @@
         <span class="c1"># Version check: the ITI in TTL was added in a later version</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">settings</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">load_settings</span><span class="p">(</span><span class="n">session_path</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">session_path</span><span class="p">,</span> <span class="n">task_collection</span><span class="o">=</span><span class="n">task_collection</span><span class="p">)</span>
-        <span class="n">iblrig_version</span> <span class="o">=</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'IBL_VERSION'</span><span class="p">,</span> <span class="s1">'0.0.0'</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s1">'8.9.3'</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">iblrig_version</span> <span class="o">&lt;</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s1">'8.12.6'</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">iblrig_version</span> <span class="o">=</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'IBLRIG_VERSION'</span><span class="p">)</span> <span class="ow">or</span> <span class="s1">'0.0.0'</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">version</span><span class="o">.</span><span class="n">InvalidVersion</span><span class="p">:</span>
+            <span class="n">iblrig_version</span> <span class="o">=</span> <span class="n">version</span><span class="o">.</span><span class="n">Version</span><span class="p">(</span><span class="s1">'0.0.0'</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s1">'8.9.0'</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">iblrig_version</span> <span class="o">&lt;</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s1">'8.12.6'</span><span class="p">):</span>
 <span class="w">            </span><span class="sd">"""A second 1s TTL was added in this version during the 'iti' state, however this is</span>
 <span class="sd">            unrelated to the trial ITI and is unfortunately the same length as the trial start TTL."""</span>
-            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s1">'Ambiguous TTLs in 8.9.3 &gt;= version &lt; 8.12.6'</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s1">'Ambiguous TTLs in 8.9.0 &lt;= version &lt; 8.12.6'</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_exit_state</span><span class="p">():</span>
+            <span class="c1"># From iblrig v8.30.0 each trial ends with a 0.5 s TTL, the only TTL of this length</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sync_field</span> <span class="o">=</span> <span class="s1">'itiIn_times'</span>
 
         <span class="n">trials</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_extract</span><span class="p">(</span>
             <span class="n">sync</span><span class="o">=</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="o">=</span><span class="n">chmap</span><span class="p">,</span> <span class="n">sync_collection</span><span class="o">=</span><span class="n">sync_collection</span><span class="p">,</span> <span class="n">task_collection</span><span class="o">=</span><span class="n">task_collection</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span>
         <span class="p">)</span>
 
         <span class="k">return</span> <span class="n">trials</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_has_exit_state</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Check whether the habituation trials end with the 'hide_stim' and 'exit_state' states.</span>
+
+<span class="sd">        From iblrig v8.30.0 the habituationChoiceWorld state machine follows the same structure as</span>
+<span class="sd">        trainingChoiceWorld (see :meth:`HabituationTrials.has_exit_state`). The state names of the</span>
+<span class="sd">        raw Bpod data are used if available, otherwise the iblrig version is used.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bool</span>
+<span class="sd">            True if the iblrig v8.30.0 habituation state machine was used.</span>
+<span class="sd">        """</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">ibllib.io.extractors.habituation_trials</span><span class="w"> </span><span class="kn">import</span> <span class="n">HabituationTrials</span>
+
+        <span class="n">raw_trials</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'bpod_extractor'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s1">'bpod_trials'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">raw_trials</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">HabituationTrials</span><span class="o">.</span><span class="n">has_exit_state</span><span class="p">(</span><span class="n">raw_trials</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">iblrig_version</span> <span class="o">=</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">settings</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'IBLRIG_VERSION'</span><span class="p">)</span> <span class="ow">or</span> <span class="s1">'0.0.0'</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">version</span><span class="o">.</span><span class="n">InvalidVersion</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">return</span> <span class="n">iblrig_version</span> <span class="o">&gt;=</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s1">'8.30.0'</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_get_bpod_trial_ttls</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="n">display</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Extract Bpod trial TTLs from sync for the iblrig v8.30.0 habituation state machine.</span>
+
+<span class="sd">        Each trial has three Bpod TTLs: one during the 'stim_on' state (lasting until the stimulus</span>
+<span class="sd">        is detected by the frame2ttl, up to 100 ms), one during the 'reward' state (lasting the</span>
+<span class="sd">        valve open time), and a 0.5 s TTL during the 'exit_state' at the end of the trial. As the</span>
+<span class="sd">        first two may be of similar length, they are instead distinguished by their timing: the</span>
+<span class="sd">        reward TTL is followed by the 'post_reward' and 'hide_stim' states (~0.6 s) before the</span>
+<span class="sd">        'exit_state' TTL, while the trial start TTL precedes the reward by the stimulus delay</span>
+<span class="sd">        (~10 s).</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        sync : dict</span>
+<span class="sd">            A dictionary with keys ('times', 'polarities', 'channels'), containing the sync pulses</span>
+<span class="sd">            and the corresponding channel numbers. Must contain a 'bpod' key.</span>
+<span class="sd">        chmap : dict</span>
+<span class="sd">            A map of channel names and their corresponding indices.</span>
+<span class="sd">        display : bool</span>
+<span class="sd">            If true, plots the TTLs with coloured lines delineating the assigned events.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        dict</span>
+<span class="sd">            A dictionary with keys {'times', 'polarities'} containing Bpod TTL fronts.</span>
+<span class="sd">        dict</span>
+<span class="sd">            A dictionary of events ('trial_start', 'valve_open', 'trial_end', 'unassigned') and</span>
+<span class="sd">            their intervals as an Nx2 array.</span>
+<span class="sd">        """</span>
+        <span class="n">max_valve_to_exit</span> <span class="o">=</span> <span class="mf">2.0</span>  <span class="c1"># maximum time between valve TTL end and the next exit_state TTL</span>
+        <span class="n">bpod</span> <span class="o">=</span> <span class="n">get_sync_fronts</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">[</span><span class="s1">'bpod'</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">bpod</span><span class="o">.</span><span class="n">times</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">err</span><span class="o">.</span><span class="n">SyncBpodFpgaException</span><span class="p">(</span><span class="s1">'No Bpod event found in FPGA. No behaviour extraction. Check channel maps.'</span><span class="p">)</span>
+        <span class="n">ttls</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_assign_events</span><span class="p">(</span>
+            <span class="n">bpod</span><span class="p">[</span><span class="s1">'times'</span><span class="p">],</span> <span class="n">bpod</span><span class="p">[</span><span class="s1">'polarities'</span><span class="p">],</span> <span class="p">{</span><span class="s1">'trial_end'</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">),</span> <span class="s1">'short'</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">)},</span> <span class="n">display</span><span class="o">=</span><span class="n">display</span>
+        <span class="p">)</span>
+        <span class="n">short</span><span class="p">,</span> <span class="n">trial_end</span> <span class="o">=</span> <span class="n">ttls</span><span class="p">[</span><span class="s1">'short'</span><span class="p">],</span> <span class="n">ttls</span><span class="p">[</span><span class="s1">'trial_end'</span><span class="p">]</span>
+        <span class="c1"># For each short TTL, the time until the next trial end TTL</span>
+        <span class="n">i_next</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">trial_end</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">short</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span>
+        <span class="n">next_end</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">trial_end</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">][</span><span class="n">i_next</span><span class="p">]</span>
+        <span class="n">is_valve</span> <span class="o">=</span> <span class="p">(</span><span class="n">next_end</span> <span class="o">-</span> <span class="n">short</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span> <span class="o">&lt;</span> <span class="n">max_valve_to_exit</span>
+        <span class="n">bpod_event_intervals</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">'trial_start'</span><span class="p">:</span> <span class="n">short</span><span class="p">[</span><span class="o">~</span><span class="n">is_valve</span><span class="p">,</span> <span class="p">:],</span>
+            <span class="s1">'valve_open'</span><span class="p">:</span> <span class="n">short</span><span class="p">[</span><span class="n">is_valve</span><span class="p">,</span> <span class="p">:],</span>
+            <span class="s1">'trial_end'</span><span class="p">:</span> <span class="n">trial_end</span><span class="p">,</span>
+            <span class="s1">'unassigned'</span><span class="p">:</span> <span class="n">ttls</span><span class="p">[</span><span class="s1">'unassigned'</span><span class="p">],</span>
+        <span class="p">}</span>
+        <span class="k">return</span> <span class="n">bpod</span><span class="p">,</span> <span class="n">bpod_event_intervals</span>
 
 <div class="viewcode-block" id="FpgaTrialsHabituation.get_bpod_event_times">
 <a class="viewcode-back" href="../../../../_autosummary/ibllib.io.extractors.ephys_fpga.html#ibllib.io.extractors.ephys_fpga.FpgaTrialsHabituation.get_bpod_event_times">[docs]</a>
@@ -1698,6 +2018,9 @@
 
 <span class="sd">        Currently (at least v8.12 and below) there is no trial start or end TTL, only an ITI pulse.</span>
 <span class="sd">        Also the first trial pulse is incorrectly assigned due to its abnormal length.</span>
+
+<span class="sd">        From iblrig v8.30.0 the Bpod TTLs are assigned by `_get_bpod_trial_ttls` unless</span>
+<span class="sd">        `bpod_event_ttls` is provided.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1716,6 +2039,8 @@
 <span class="sd">        dict</span>
 <span class="sd">            A dictionary of events (from `bpod_event_ttls`) and their intervals as an Nx2 array.</span>
 <span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">bpod_event_ttls</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_exit_state</span><span class="p">():</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_bpod_trial_ttls</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="n">display</span><span class="o">=</span><span class="n">display</span><span class="p">)</span>
         <span class="n">bpod</span> <span class="o">=</span> <span class="n">get_sync_fronts</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">[</span><span class="s1">'bpod'</span><span class="p">])</span>
         <span class="k">if</span> <span class="n">bpod</span><span class="o">.</span><span class="n">times</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">err</span><span class="o">.</span><span class="n">SyncBpodFpgaException</span><span class="p">(</span><span class="s1">'No Bpod event found in FPGA. No behaviour extraction. Check channel maps.'</span><span class="p">)</span>
@@ -1764,6 +2089,8 @@
 <span class="sd">        dict</span>
 <span class="sd">            A map of trial event timestamps.</span>
 <span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_exit_state</span><span class="p">():</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_trials</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="n">display</span><span class="o">=</span><span class="n">display</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
         <span class="c1"># Get the events from the sync.</span>
         <span class="c1"># Store the cleaned frame2ttl, audio, and bpod pulses as this will be used for QC</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">frame2ttl</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_stimulus_update_times</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
@@ -1844,7 +2171,86 @@
             <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">])</span>
 
         <span class="k">return</span> <span class="n">out</span></div>
-</div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_build_trials</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="n">display</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Extract task related event times from the sync for the iblrig v8.30.0 state machine.</span>
+
+<span class="sd">        The Bpod clock is synced to the DAQ using the 'exit_state' TTL onsets (itiIn_times). The</span>
+<span class="sd">        trial intervals and trigger times are taken from Bpod. Each stimulus, go cue and valve open</span>
+<span class="sd">        event is the first DAQ event after its Bpod trigger, and before the next trigger.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        sync : dict</span>
+<span class="sd">            'polarities' of fronts detected on sync trace for all 16 chans and their 'times'</span>
+<span class="sd">        chmap : dict</span>
+<span class="sd">            Map of channel names and their corresponding index.  Default to constant.</span>
+<span class="sd">        display : bool, matplotlib.pyplot.Axes</span>
+<span class="sd">            Show the full session sync pulses display.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        dict</span>
+<span class="sd">            A map of trial event timestamps.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">frame2ttl</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_stimulus_update_times</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">audio</span><span class="p">,</span> <span class="n">audio_event_intervals</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_audio_event_times</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bpod</span><span class="p">,</span> <span class="n">bpod_event_intervals</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_bpod_event_times</span><span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">chmap</span><span class="p">,</span> <span class="n">display</span><span class="o">=</span><span class="n">display</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">set</span><span class="p">(</span><span class="n">bpod_event_intervals</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span> <span class="o">&gt;=</span> <span class="p">{</span><span class="s1">'trial_start'</span><span class="p">,</span> <span class="s1">'valve_open'</span><span class="p">,</span> <span class="s1">'trial_end'</span><span class="p">}:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s1">'Expected at least "trial_start", "trial_end", and "valve_open" Bpod events. '</span>
+                <span class="s1">'`bpod_event_ttls` kwarg may be incorrect.'</span>
+            <span class="p">)</span>
+
+        <span class="n">fpga_events</span> <span class="o">=</span> <span class="n">alfio</span><span class="o">.</span><span class="n">AlfBunch</span><span class="p">({</span>
+            <span class="s1">'intervals_0'</span><span class="p">:</span> <span class="n">bpod_event_intervals</span><span class="p">[</span><span class="s1">'trial_start'</span><span class="p">][:,</span> <span class="mi">0</span><span class="p">],</span>
+            <span class="s1">'intervals_1'</span><span class="p">:</span> <span class="n">bpod_event_intervals</span><span class="p">[</span><span class="s1">'trial_end'</span><span class="p">][:,</span> <span class="mi">1</span><span class="p">],</span>
+            <span class="s1">'itiIn_times'</span><span class="p">:</span> <span class="n">bpod_event_intervals</span><span class="p">[</span><span class="s1">'trial_end'</span><span class="p">][:,</span> <span class="mi">0</span><span class="p">],</span>
+            <span class="s1">'feedback_times'</span><span class="p">:</span> <span class="n">bpod_event_intervals</span><span class="p">[</span><span class="s1">'valve_open'</span><span class="p">][:,</span> <span class="mi">0</span><span class="p">],</span>
+            <span class="s1">'valveClose_times'</span><span class="p">:</span> <span class="n">bpod_event_intervals</span><span class="p">[</span><span class="s1">'valve_open'</span><span class="p">][:,</span> <span class="mi">1</span><span class="p">],</span>
+            <span class="s1">'goCue_times'</span><span class="p">:</span> <span class="n">audio_event_intervals</span><span class="p">[</span><span class="s1">'ready_tone'</span><span class="p">][:,</span> <span class="mi">0</span><span class="p">],</span>
+        <span class="p">})</span>
+
+        <span class="c1"># Sync the Bpod clock to the DAQ.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bpod2fpga</span><span class="p">,</span> <span class="n">drift_ppm</span><span class="p">,</span> <span class="n">ibpod</span><span class="p">,</span> <span class="n">ifpga</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sync_bpod_clock</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">,</span> <span class="n">fpga_events</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sync_field</span><span class="p">)</span>
+
+        <span class="n">out</span> <span class="o">=</span> <span class="n">alfio</span><span class="o">.</span><span class="n">AlfBunch</span><span class="p">()</span>
+        <span class="c1"># Add the Bpod trial events, converting the timestamp fields to FPGA time.</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">[</span><span class="n">k</span><span class="p">][</span><span class="n">ibpod</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_fields</span><span class="p">})</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod2fpga</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">[</span><span class="n">k</span><span class="p">][</span><span class="n">ibpod</span><span class="p">])</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_rsync_fields</span><span class="p">})</span>
+
+        <span class="c1"># Assign each DAQ event to the Bpod trial events. These are already in the same order as</span>
+        <span class="c1"># the Bpod trials so unlike in the superclass there is no need to index by `ifpga`.</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">first_after</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">events</span><span class="p">,</span> <span class="n">before</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">_assign_events_to_trial</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">events</span><span class="p">,</span> <span class="n">take</span><span class="o">=</span><span class="s1">'first'</span><span class="p">,</span> <span class="n">t_trial_end</span><span class="o">=</span><span class="n">before</span><span class="p">)</span>
+
+        <span class="n">f2ttl_t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">frame2ttl</span><span class="p">[</span><span class="s1">'times'</span><span class="p">]</span>
+        <span class="n">trials</span> <span class="o">=</span> <span class="n">alfio</span><span class="o">.</span><span class="n">AlfBunch</span><span class="p">({</span>
+            <span class="s1">'goCue_times'</span><span class="p">:</span> <span class="n">first_after</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s1">'goCueTrigger_times'</span><span class="p">],</span> <span class="n">fpga_events</span><span class="p">[</span><span class="s1">'goCue_times'</span><span class="p">],</span> <span class="n">out</span><span class="p">[</span><span class="s1">'stimCenterTrigger_times'</span><span class="p">]),</span>
+            <span class="s1">'feedback_times'</span><span class="p">:</span> <span class="n">first_after</span><span class="p">(</span>
+                <span class="n">out</span><span class="p">[</span><span class="s1">'stimCenterTrigger_times'</span><span class="p">],</span> <span class="n">fpga_events</span><span class="p">[</span><span class="s1">'feedback_times'</span><span class="p">],</span> <span class="n">out</span><span class="p">[</span><span class="s1">'stimOffTrigger_times'</span><span class="p">]</span>
+            <span class="p">),</span>
+            <span class="s1">'stimOn_times'</span><span class="p">:</span> <span class="n">first_after</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s1">'stimOnTrigger_times'</span><span class="p">],</span> <span class="n">f2ttl_t</span><span class="p">,</span> <span class="n">out</span><span class="p">[</span><span class="s1">'stimCenterTrigger_times'</span><span class="p">]),</span>
+            <span class="s1">'stimCenter_times'</span><span class="p">:</span> <span class="n">first_after</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s1">'stimCenterTrigger_times'</span><span class="p">],</span> <span class="n">f2ttl_t</span><span class="p">,</span> <span class="n">out</span><span class="p">[</span><span class="s1">'stimOffTrigger_times'</span><span class="p">]),</span>
+            <span class="s1">'stimOff_times'</span><span class="p">:</span> <span class="n">first_after</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s1">'stimOffTrigger_times'</span><span class="p">],</span> <span class="n">f2ttl_t</span><span class="p">,</span> <span class="n">out</span><span class="p">[</span><span class="s1">'intervals'</span><span class="p">][:,</span> <span class="mi">1</span><span class="p">]),</span>
+        <span class="p">})</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">trials</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">display</span><span class="p">:</span>  <span class="c1"># pragma: no cover</span>
+            <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="s1">'Bpod FPGA Sync'</span><span class="p">)</span><span class="o">.</span><span class="n">gca</span><span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">display</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="k">else</span> <span class="n">display</span>
+            <span class="n">plots</span><span class="o">.</span><span class="n">squares</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bpod</span><span class="p">[</span><span class="s1">'times'</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod</span><span class="p">[</span><span class="s1">'polarities'</span><span class="p">]</span> <span class="o">*</span> <span class="mf">0.4</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'k'</span><span class="p">)</span>
+            <span class="n">plots</span><span class="o">.</span><span class="n">squares</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">frame2ttl</span><span class="p">[</span><span class="s1">'times'</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">frame2ttl</span><span class="p">[</span><span class="s1">'polarities'</span><span class="p">]</span> <span class="o">*</span> <span class="mf">0.4</span> <span class="o">+</span> <span class="mi">2</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'k'</span><span class="p">)</span>
+            <span class="n">plots</span><span class="o">.</span><span class="n">squares</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">audio</span><span class="p">[</span><span class="s1">'times'</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">audio</span><span class="p">[</span><span class="s1">'polarities'</span><span class="p">]</span> <span class="o">*</span> <span class="mf">0.4</span> <span class="o">+</span> <span class="mi">3</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'k'</span><span class="p">)</span>
+            <span class="k">for</span> <span class="p">(</span><span class="n">event_name</span><span class="p">,</span> <span class="n">event_times</span><span class="p">),</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">trials</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">cycle</span><span class="p">(</span><span class="n">TABLEAU_COLORS</span><span class="o">.</span><span class="n">keys</span><span class="p">())):</span>
+                <span class="n">plots</span><span class="o">.</span><span class="n">vertical_lines</span><span class="p">(</span><span class="n">event_times</span><span class="p">,</span> <span class="n">ymin</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">c</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">event_name</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+            <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+            <span class="n">ax</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">])</span>
+            <span class="n">ax</span><span class="o">.</span><span class="n">set_yticklabels</span><span class="p">([</span><span class="s1">''</span><span class="p">,</span> <span class="s1">'bpod'</span><span class="p">,</span> <span class="s1">'f2ttl'</span><span class="p">,</span> <span class="s1">'audio'</span><span class="p">])</span>
+            <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">])</span>
+
+        <span class="k">return</span> <span class="n">out</span></div>
 
 
 

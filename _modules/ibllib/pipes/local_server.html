@@ -53,6 +53,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Datasets - Collaboration</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2026_data_release_electra.html">2026 - ElectRA, the electrophysiological atlas of the mouse brain</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2025_data_release_brainwidemap.html">2025 - Brain Wide Map</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2024_data_release_repro_ephys.html">2024 - Reproducible Ephys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2021_data_release_behavior.html">2021 - Behavior</a></li>
@@ -69,8 +70,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../02_installation.html">Installation of IBL Unified Environment</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_structure.html">Get to know the datasets and folder structure</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html">Setting up credentials</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html#Explore-and-download-data-using-the-ONE-api">Explore and download data using the ONE-api</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html">Explore and download data using the ONE-api</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../loading_examples.html">Loading Data</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Miscellaneous</span></p>
@@ -140,6 +140,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">ibllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">__version__</span> <span class="k">as</span> <span class="n">ibllib_version</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ibllib.pipes</span><span class="w"> </span><span class="kn">import</span> <span class="n">tasks</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ibllib.pipes.routing</span><span class="w"> </span><span class="kn">import</span> <span class="n">task_env</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ibllib.time</span><span class="w"> </span><span class="kn">import</span> <span class="n">date2isostr</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ibllib.oneibl.registration</span><span class="w"> </span><span class="kn">import</span> <span class="n">IBLRegistrationClient</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ibllib.oneibl.data_handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_local_data_repository</span>
@@ -256,7 +257,15 @@
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">rerun__status__in</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'Waiting'</span><span class="p">]</span>
             <span class="n">pipe</span><span class="o">.</span><span class="n">create_alyx_tasks</span><span class="p">(</span><span class="n">rerun__status__in</span><span class="o">=</span><span class="n">rerun__status__in</span><span class="p">)</span>
-            <span class="n">flag_file</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">pipe</span><span class="o">.</span><span class="n">planner_errors</span><span class="p">:</span>
+                <span class="c1"># Keep the flag file so that the missing tasks are created on the next run</span>
+                <span class="n">_logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+                    <span class="s1">'Failed to plan </span><span class="si">%s</span><span class="s1"> tasks for session </span><span class="si">%s</span><span class="s1">; keeping flag file to retry'</span><span class="p">,</span>
+                    <span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pipe</span><span class="o">.</span><span class="n">planner_errors</span><span class="p">),</span>
+                    <span class="n">session_path</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">root_path</span><span class="p">),</span>
+                <span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">flag_file</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">pipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">pipes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pipe</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
@@ -272,6 +281,9 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">list_available_envs</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()</span> <span class="o">/</span> <span class="s1">'Documents/PYTHON/envs'</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    List all the envs within `root` dir.</span>
+
+<span class="sd">    NB: Environment labels don't necessarily match the venv directory names; use</span>
+<span class="sd">    :func:`ibllib.pipes.routing.installed_envs` to list the installed environment labels.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -291,11 +303,48 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_waiting_tasks</span><span class="p">(</span><span class="n">alyx</span><span class="p">,</span> <span class="n">lab</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Query the waiting tasks of a lab for the local data repository.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    alyx : one.webclient.AlyxClient</span>
+<span class="sd">        An Alyx instance.</span>
+<span class="sd">    lab : str</span>
+<span class="sd">        Lab name as per Alyx, otherwise try to infer from local Globus install.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of dict, None</span>
+<span class="sd">        A list of Alyx tasks with a 'Waiting' status, or None if the lab could not be determined.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">lab</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s1">'Trying to infer lab from globus installation'</span><span class="p">)</span>
+        <span class="n">lab</span> <span class="o">=</span> <span class="n">get_lab_from_endpoint_id</span><span class="p">(</span><span class="n">alyx</span><span class="o">=</span><span class="n">alyx</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">lab</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s1">'No lab provided or found'</span><span class="p">)</span>
+        <span class="k">return</span>  <span class="c1"># if the lab is none, this will return empty tasks each time</span>
+    <span class="n">data_repo</span> <span class="o">=</span> <span class="n">get_local_data_repository</span><span class="p">(</span><span class="n">alyx</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">alyx</span><span class="o">.</span><span class="n">rest</span><span class="p">(</span>
+        <span class="s1">'tasks'</span><span class="p">,</span> <span class="s1">'list'</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="s1">'Waiting'</span><span class="p">,</span> <span class="n">django</span><span class="o">=</span><span class="sa">f</span><span class="s1">'session__lab__name__in,</span><span class="si">{</span><span class="n">lab</span><span class="si">}</span><span class="s1">,data_repository__name,</span><span class="si">{</span><span class="n">data_repo</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span> <span class="n">no_cache</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">)</span>
+
+
 <div class="viewcode-block" id="list_queued_envs">
 <a class="viewcode-back" href="../../../_autosummary/ibllib.pipes.local_server.html#ibllib.pipes.local_server.list_queued_envs">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">list_queued_envs</span><span class="p">(</span><span class="n">one</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">list_queued_envs</span><span class="p">(</span><span class="n">one</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">lab</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    The set of all envs in the list of waiting tasks.</span>
+
+<span class="sd">    The environment of each task is determined from its executable, without importing the task class.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    one : one.api.OneAlyx</span>
+<span class="sd">        An instance of ONE.</span>
+<span class="sd">    lab : str</span>
+<span class="sd">        Lab name as per Alyx, otherwise try to infer from local Globus install.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -303,11 +352,38 @@
 <span class="sd">        All environments required to process waiting tasks.</span>
 <span class="sd">    """</span>
     <span class="n">one</span> <span class="o">=</span> <span class="n">one</span> <span class="ow">or</span> <span class="n">ONE</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s1">'remote'</span><span class="p">,</span> <span class="n">cache_rest</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-    <span class="n">waiting_tasks</span> <span class="o">=</span> <span class="n">task_queue</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s1">'large'</span><span class="p">,</span> <span class="n">alyx</span><span class="o">=</span><span class="n">one</span><span class="o">.</span><span class="n">alyx</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">list_available_envs</span><span class="p">())</span>
-    <span class="n">envs_in_queue</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-    <span class="k">for</span> <span class="n">task_exe</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="s1">'executable'</span><span class="p">],</span> <span class="n">waiting_tasks</span><span class="p">):</span>
-        <span class="n">envs_in_queue</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">tasks</span><span class="o">.</span><span class="n">str2class</span><span class="p">(</span><span class="n">task_exe</span><span class="p">)</span><span class="o">.</span><span class="n">env</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">envs_in_queue</span></div>
+    <span class="k">return</span> <span class="p">{</span><span class="n">task_env</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="s1">'executable'</span><span class="p">])</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">_waiting_tasks</span><span class="p">(</span><span class="n">one</span><span class="o">.</span><span class="n">alyx</span><span class="p">,</span> <span class="n">lab</span><span class="o">=</span><span class="n">lab</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]}</span></div>
+
+
+
+<div class="viewcode-block" id="is_job_size">
+<a class="viewcode-back" href="../../../_autosummary/ibllib.pipes.local_server.html#ibllib.pipes.local_server.is_job_size">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_job_size</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">mode</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Check whether a task is of a given job size.</span>
+
+<span class="sd">    NB: This imports the task class.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    task : dict</span>
+<span class="sd">        An Alyx task dictionary.</span>
+<span class="sd">    mode : {'all', 'small', 'large'}</span>
+<span class="sd">        The job size to check.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    bool</span>
+<span class="sd">        True if the task class job size matches the mode (or mode is 'all'). False if the task</span>
+<span class="sd">        class could not be imported.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s1">'all'</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">tasks</span><span class="o">.</span><span class="n">str2class</span><span class="p">(</span><span class="n">task</span><span class="p">[</span><span class="s1">'executable'</span><span class="p">])</span><span class="o">.</span><span class="n">job_size</span> <span class="o">==</span> <span class="n">mode</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ImportError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+        <span class="n">_logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s1">'Task </span><span class="si">%s</span><span class="s1"> not found in this env'</span><span class="p">,</span> <span class="n">task</span><span class="p">[</span><span class="s1">'executable'</span><span class="p">])</span>
+        <span class="k">return</span> <span class="kc">False</span></div>
 
 
 
@@ -317,6 +393,10 @@
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Query waiting jobs from the specified Lab</span>
 
+<span class="sd">    The environment of each task is determined from its executable (see</span>
+<span class="sd">    :func:`ibllib.pipes.routing.task_env`), so only the task classes of the given environments are</span>
+<span class="sd">    imported (to determine the job size).</span>
+
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    mode : {'all', 'small', 'large'}</span>
@@ -325,37 +405,23 @@
 <span class="sd">        Lab name as per Alyx, otherwise try to infer from local Globus install.</span>
 <span class="sd">    alyx : one.webclient.AlyxClient</span>
 <span class="sd">        An Alyx instance.</span>
-<span class="sd">    env : list</span>
-<span class="sd">        One or more environments to filter by. See :prop:`ibllib.pipes.tasks.Task.env`.</span>
+<span class="sd">    env : str, list</span>
+<span class="sd">        One or more environment labels to filter by, where None is the base environment. See</span>
+<span class="sd">        :data:`ibllib.pipes.routing.ROUTES`.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    list of dict</span>
 <span class="sd">        A list of Alyx tasks associated with `lab` that have a 'Waiting' status.</span>
 <span class="sd">    """</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">predicate</span><span class="p">(</span><span class="n">task</span><span class="p">):</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">classe</span> <span class="o">=</span> <span class="n">tasks</span><span class="o">.</span><span class="n">str2class</span><span class="p">(</span><span class="n">task</span><span class="p">[</span><span class="s1">'executable'</span><span class="p">])</span>
-            <span class="k">return</span> <span class="p">(</span><span class="n">mode</span> <span class="o">==</span> <span class="s1">'all'</span> <span class="ow">or</span> <span class="n">classe</span><span class="o">.</span><span class="n">job_size</span> <span class="o">==</span> <span class="n">mode</span><span class="p">)</span> <span class="ow">and</span> <span class="n">classe</span><span class="o">.</span><span class="n">env</span> <span class="ow">in</span> <span class="n">env</span>
-        <span class="k">except</span> <span class="ne">ModuleNotFoundError</span><span class="p">:</span>
-            <span class="n">_logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s1">'Task </span><span class="si">%s</span><span class="s1"> not found in this env'</span><span class="p">,</span> <span class="n">task</span><span class="p">[</span><span class="s1">'executable'</span><span class="p">])</span>
-            <span class="k">return</span> <span class="kc">False</span>
-
+    <span class="n">env</span> <span class="o">=</span> <span class="p">(</span><span class="n">env</span><span class="p">,)</span> <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
     <span class="n">alyx</span> <span class="o">=</span> <span class="n">alyx</span> <span class="ow">or</span> <span class="n">AlyxClient</span><span class="p">(</span><span class="n">cache_rest</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">lab</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s1">'Trying to infer lab from globus installation'</span><span class="p">)</span>
-        <span class="n">lab</span> <span class="o">=</span> <span class="n">get_lab_from_endpoint_id</span><span class="p">(</span><span class="n">alyx</span><span class="o">=</span><span class="n">alyx</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">lab</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">_logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s1">'No lab provided or found'</span><span class="p">)</span>
-        <span class="k">return</span>  <span class="c1"># if the lab is none, this will return empty tasks each time</span>
-    <span class="n">data_repo</span> <span class="o">=</span> <span class="n">get_local_data_repository</span><span class="p">(</span><span class="n">alyx</span><span class="p">)</span>
-    <span class="c1"># Filter for tasks</span>
-    <span class="n">waiting_tasks</span> <span class="o">=</span> <span class="n">alyx</span><span class="o">.</span><span class="n">rest</span><span class="p">(</span>
-        <span class="s1">'tasks'</span><span class="p">,</span> <span class="s1">'list'</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="s1">'Waiting'</span><span class="p">,</span> <span class="n">django</span><span class="o">=</span><span class="sa">f</span><span class="s1">'session__lab__name__in,</span><span class="si">{</span><span class="n">lab</span><span class="si">}</span><span class="s1">,data_repository__name,</span><span class="si">{</span><span class="n">data_repo</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span> <span class="n">no_cache</span><span class="o">=</span><span class="kc">True</span>
-    <span class="p">)</span>
-    <span class="c1"># Filter tasks by size</span>
-    <span class="n">filtered_tasks</span> <span class="o">=</span> <span class="nb">filter</span><span class="p">(</span><span class="n">predicate</span><span class="p">,</span> <span class="n">waiting_tasks</span><span class="p">)</span>
+    <span class="n">waiting_tasks</span> <span class="o">=</span> <span class="n">_waiting_tasks</span><span class="p">(</span><span class="n">alyx</span><span class="p">,</span> <span class="n">lab</span><span class="o">=</span><span class="n">lab</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">waiting_tasks</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="c1"># Filter tasks by environment, then by size</span>
+    <span class="n">filtered_tasks</span> <span class="o">=</span> <span class="p">(</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">waiting_tasks</span> <span class="k">if</span> <span class="n">task_env</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="s1">'executable'</span><span class="p">])</span> <span class="ow">in</span> <span class="n">env</span><span class="p">)</span>
+    <span class="n">filtered_tasks</span> <span class="o">=</span> <span class="nb">filter</span><span class="p">(</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">is_job_size</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">mode</span><span class="p">),</span> <span class="n">filtered_tasks</span><span class="p">)</span>
     <span class="c1"># Order tasks by priority</span>
     <span class="n">sorted_tasks</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">filtered_tasks</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">d</span><span class="p">:</span> <span class="n">d</span><span class="p">[</span><span class="s1">'priority'</span><span class="p">],</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 

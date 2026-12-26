@@ -53,6 +53,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Datasets - Collaboration</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/2026_data_release_electra.html">2026 - ElectRA, the electrophysiological atlas of the mouse brain</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/2025_data_release_brainwidemap.html">2025 - Brain Wide Map</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/2024_data_release_repro_ephys.html">2024 - Reproducible Ephys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/2021_data_release_behavior.html">2021 - Behavior</a></li>
@@ -69,8 +70,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../../02_installation.html">Installation of IBL Unified Environment</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/data_structure.html">Get to know the datasets and folder structure</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/data_download.html">Setting up credentials</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/data_download.html#Explore-and-download-data-using-the-ONE-api">Explore and download data using the ONE-api</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../notebooks_external/data_download.html">Explore and download data using the ONE-api</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../loading_examples.html">Loading Data</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Miscellaneous</span></p>
@@ -120,8 +120,6 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">packaging</span><span class="w"> </span><span class="kn">import</span> <span class="n">version</span>
-
 <span class="kn">import</span><span class="w"> </span><span class="nn">ibllib.io.raw_data_loaders</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">raw</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ibllib.io.extractors.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseBpodTrialsExtractor</span><span class="p">,</span> <span class="n">run_extractor_classes</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ibllib.io.extractors.biased_trials</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContrastLR</span>
@@ -162,13 +160,18 @@
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Extract the Bpod trial events.</span>
 
-<span class="sd">        For iblrig versions &lt; 8.13 the Bpod state machine for this task had extremely misleading names!</span>
+<span class="sd">        For iblrig versions &lt; 8.17 the Bpod state machine for this task had extremely misleading names!</span>
 <span class="sd">        The 'iti' state was actually the delay between valve close and trial end (the stimulus is</span>
 <span class="sd">        still present during this period), and the 'trial_start' state is actually the ITI during</span>
 <span class="sd">        which there is a 1s Bpod TTL and gray screen period.</span>
 
-<span class="sd">        In version 8.13 and later, the 'iti' state was renamed to 'post_reward' and 'trial_start'</span>
-<span class="sd">        was renamed to 'iti'.</span>
+<span class="sd">        In version 8.17 and later, the 'iti' state was renamed to 'post_reward' and 'trial_start'</span>
+<span class="sd">        was renamed to 'iti'. NB: Some development builds reporting earlier versions (e.g. 8.15.5)</span>
+<span class="sd">        also use the new names, therefore the state names are used to determine which applies.</span>
+
+<span class="sd">        In version 8.30 and later, the grey screen period was moved to the end of the trial: the</span>
+<span class="sd">        trial starts at the stimulus onset trigger and ends with the 'hide_stim' and 'exit_state'</span>
+<span class="sd">        states, as in trainingChoiceWorld (see `_extract_trial_events`).</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -201,16 +204,28 @@
             <span class="n">task_collection</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">task_collection</span><span class="p">,</span>
         <span class="p">)</span>
 
+        <span class="c1"># RewardVolume</span>
+        <span class="n">trial_volume</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span><span class="p">[</span><span class="s1">'reward_amount'</span><span class="p">]</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">]</span>
+        <span class="n">out</span><span class="p">[</span><span class="s1">'rewardVolume'</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">trial_volume</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+
+        <span class="c1"># FeedbackType is always positive</span>
+        <span class="n">out</span><span class="p">[</span><span class="s1">'feedbackType'</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s1">'feedback_times'</span><span class="p">]),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int8</span><span class="p">)</span>
+
+        <span class="c1"># Phase and position</span>
+        <span class="n">out</span><span class="p">[</span><span class="s1">'position'</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">t</span><span class="p">[</span><span class="s1">'position'</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">])</span>
+        <span class="n">out</span><span class="p">[</span><span class="s1">'phase'</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">t</span><span class="p">[</span><span class="s1">'stim_phase'</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">])</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_exit_state</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">):</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_extract_trial_events</span><span class="p">(</span><span class="n">ttls</span><span class="p">))</span>
+            <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">var_names</span><span class="p">}</span>
+
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        The 'trial_start'/'iti' state is in fact the 1s grey screen period, therefore the first</span>
 <span class="sd">        timestamp is really the end of the previous trial and also the stimOff trigger time. The</span>
-<span class="sd">        second timestamp is the true trial start time. This state was renamed in version 8.13.</span>
+<span class="sd">        second timestamp is the true trial start time. This state was renamed in version 8.17.</span>
 <span class="sd">        """</span>
         <span class="n">state_names</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s1">'behavior_data'</span><span class="p">][</span><span class="s1">'States timestamps'</span><span class="p">]</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span>
-        <span class="n">rig_version</span> <span class="o">=</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="p">[</span><span class="s1">'IBLRIG_VERSION'</span><span class="p">])</span>
-        <span class="n">legacy_state_machine</span> <span class="o">=</span> <span class="s1">'post_reward'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">state_names</span> <span class="ow">and</span> <span class="s1">'trial_start'</span> <span class="ow">in</span> <span class="n">state_names</span>
-
-        <span class="n">key</span> <span class="o">=</span> <span class="s1">'iti'</span> <span class="k">if</span> <span class="p">(</span><span class="n">rig_version</span> <span class="o">&gt;=</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s1">'8.13'</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">legacy_state_machine</span><span class="p">)</span> <span class="k">else</span> <span class="s1">'trial_start'</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="s1">'iti'</span> <span class="k">if</span> <span class="s1">'post_reward'</span> <span class="ow">in</span> <span class="n">state_names</span> <span class="k">else</span> <span class="s1">'trial_start'</span>
         <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="o">*</span><span class="n">ends</span><span class="p">),</span> <span class="n">starts</span> <span class="o">=</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="p">[</span><span class="n">t</span><span class="p">[</span><span class="s1">'behavior_data'</span><span class="p">][</span><span class="s1">'States timestamps'</span><span class="p">][</span><span class="n">key</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">])</span>
 
         <span class="c1"># StimOffTrigger times</span>
@@ -273,17 +288,6 @@
                 <span class="n">stimOn_times</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">sync</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">out</span><span class="p">[</span><span class="s1">'stimOn_times'</span><span class="p">]</span> <span class="o">=</span> <span class="n">stimOn_times</span>
 
-        <span class="c1"># RewardVolume</span>
-        <span class="n">trial_volume</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span><span class="p">[</span><span class="s1">'reward_amount'</span><span class="p">]</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">]</span>
-        <span class="n">out</span><span class="p">[</span><span class="s1">'rewardVolume'</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">trial_volume</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-
-        <span class="c1"># FeedbackType is always positive</span>
-        <span class="n">out</span><span class="p">[</span><span class="s1">'feedbackType'</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s1">'feedback_times'</span><span class="p">]),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int8</span><span class="p">)</span>
-
-        <span class="c1"># Phase and position</span>
-        <span class="n">out</span><span class="p">[</span><span class="s1">'position'</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">t</span><span class="p">[</span><span class="s1">'position'</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">])</span>
-        <span class="n">out</span><span class="p">[</span><span class="s1">'phase'</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">t</span><span class="p">[</span><span class="s1">'stim_phase'</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">])</span>
-
         <span class="c1"># Double-check that the early and late trial events occur within the trial intervals</span>
         <span class="n">idx</span> <span class="o">=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s1">'stimOn_times'</span><span class="p">][:</span><span class="n">n_trials</span><span class="p">])</span>
         <span class="k">assert</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s1">'stimOn_times'</span><span class="p">][:</span><span class="n">n_trials</span><span class="p">][</span><span class="n">idx</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">out</span><span class="p">[</span><span class="s1">'intervals'</span><span class="p">][</span><span class="n">idx</span><span class="p">,</span> <span class="mi">0</span><span class="p">]),</span> <span class="p">(</span>
@@ -291,7 +295,84 @@
         <span class="p">)</span>
 
         <span class="c1"># Truncate arrays and return in correct order</span>
-        <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="n">k</span><span class="p">][:</span><span class="n">n_trials</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">var_names</span><span class="p">}</span></div>
+        <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="n">k</span><span class="p">][:</span><span class="n">n_trials</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">var_names</span><span class="p">}</span>
+
+<div class="viewcode-block" id="HabituationTrials.has_exit_state">
+<a class="viewcode-back" href="../../../../_autosummary/ibllib.io.extractors.habituation_trials.html#ibllib.io.extractors.habituation_trials.HabituationTrials.has_exit_state">[docs]</a>
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">has_exit_state</span><span class="p">(</span><span class="n">bpod_trials</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return True if the trials end with the 'hide_stim' and 'exit_state' states.</span>
+
+<span class="sd">        From iblrig v8.30.0 the habituationChoiceWorld state machine follows the same structure as</span>
+<span class="sd">        trainingChoiceWorld: each trial begins with the stimulus onset ('stim_on') and ends with</span>
+<span class="sd">        the stimulus offset ('hide_stim') followed by a 0.5 s 'exit_state', during which the Bpod</span>
+<span class="sd">        TTL is high. The remainder of the ITI happens between state machines.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        bpod_trials : list of dict</span>
+<span class="sd">            The raw Bpod trial data.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bool</span>
+<span class="sd">            True if the first trial contains both 'hide_stim' and 'exit_state' states.</span>
+<span class="sd">        """</span>
+        <span class="n">state_names</span> <span class="o">=</span> <span class="n">bpod_trials</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s1">'behavior_data'</span><span class="p">][</span><span class="s1">'States timestamps'</span><span class="p">]</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s1">'hide_stim'</span><span class="p">,</span> <span class="s1">'exit_state'</span><span class="p">}</span><span class="o">.</span><span class="n">issubset</span><span class="p">(</span><span class="n">state_names</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_extract_trial_events</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ttls</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Extract the trial events for the iblrig &gt;= v8.30.0 state machine.</span>
+
+<span class="sd">        The states of each trial are 'stim_on' (Bpod TTL high until the stimulus is detected),</span>
+<span class="sd">        'play_tone', 'stim_center', 'reward' (Bpod TTL high), 'post_reward', 'hide_stim', and</span>
+<span class="sd">        'exit_state' (Bpod TTL high for 0.5 s). Unlike previous versions, each trial starts with</span>
+<span class="sd">        the stimulus onset trigger and ends after the stimulus offset, so all trial events occur</span>
+<span class="sd">        within the Bpod trial and no trials are dropped. Each stimulus event is the first BNC1</span>
+<span class="sd">        (frame2ttl) front after its trigger state starts and before the next trigger state.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ttls : list of list of float</span>
+<span class="sd">            The BNC1 (frame2ttl) event times for each trial.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        dict</span>
+<span class="sd">            The trial intervals, stimulus event and trigger times, go cue trigger and itiIn times.</span>
+<span class="sd">        """</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">state_start</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">tr</span><span class="p">[</span><span class="s1">'behavior_data'</span><span class="p">][</span><span class="s1">'States timestamps'</span><span class="p">][</span><span class="n">name</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">tr</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span><span class="p">])</span>
+
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">'intervals'</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span>
+                <span class="p">[</span><span class="n">tr</span><span class="p">[</span><span class="s1">'behavior_data'</span><span class="p">][</span><span class="s1">'Trial start timestamp'</span><span class="p">],</span> <span class="n">tr</span><span class="p">[</span><span class="s1">'behavior_data'</span><span class="p">][</span><span class="s1">'Trial end timestamp'</span><span class="p">]]</span>
+                <span class="k">for</span> <span class="n">tr</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bpod_trials</span>
+            <span class="p">]),</span>
+            <span class="s1">'stimOnTrigger_times'</span><span class="p">:</span> <span class="n">state_start</span><span class="p">(</span><span class="s1">'stim_on'</span><span class="p">),</span>
+            <span class="s1">'goCueTrigger_times'</span><span class="p">:</span> <span class="n">state_start</span><span class="p">(</span><span class="s1">'play_tone'</span><span class="p">),</span>
+            <span class="s1">'stimCenterTrigger_times'</span><span class="p">:</span> <span class="n">state_start</span><span class="p">(</span><span class="s1">'stim_center'</span><span class="p">),</span>
+            <span class="s1">'stimOffTrigger_times'</span><span class="p">:</span> <span class="n">state_start</span><span class="p">(</span><span class="s1">'hide_stim'</span><span class="p">),</span>
+            <span class="s1">'itiIn_times'</span><span class="p">:</span> <span class="n">state_start</span><span class="p">(</span><span class="s1">'exit_state'</span><span class="p">),</span>
+        <span class="p">}</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">first_front</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">inclusive</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">"""Return the first TTL of each trial occurring after start and before end."""</span>
+            <span class="n">times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">ttls</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">sync</span><span class="p">,</span> <span class="n">t0</span><span class="p">,</span> <span class="n">t1</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">ttls</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">)):</span>
+                <span class="n">sync</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">sync</span><span class="p">)</span>
+                <span class="p">(</span><span class="n">idx</span><span class="p">,)</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">((</span><span class="n">sync</span> <span class="o">&gt;</span> <span class="n">t0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">((</span><span class="n">sync</span> <span class="o">&lt;=</span> <span class="n">t1</span><span class="p">)</span> <span class="k">if</span> <span class="n">inclusive</span> <span class="k">else</span> <span class="p">(</span><span class="n">sync</span> <span class="o">&lt;</span> <span class="n">t1</span><span class="p">)))</span>
+                <span class="k">if</span> <span class="n">idx</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="n">times</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">sync</span><span class="p">[</span><span class="n">idx</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+            <span class="k">return</span> <span class="n">times</span>
+
+        <span class="n">out</span><span class="p">[</span><span class="s1">'stimOn_times'</span><span class="p">]</span> <span class="o">=</span> <span class="n">first_front</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s1">'stimOnTrigger_times'</span><span class="p">],</span> <span class="n">out</span><span class="p">[</span><span class="s1">'stimCenterTrigger_times'</span><span class="p">])</span>
+        <span class="n">out</span><span class="p">[</span><span class="s1">'stimCenter_times'</span><span class="p">]</span> <span class="o">=</span> <span class="n">first_front</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s1">'stimCenterTrigger_times'</span><span class="p">],</span> <span class="n">out</span><span class="p">[</span><span class="s1">'stimOffTrigger_times'</span><span class="p">])</span>
+        <span class="n">out</span><span class="p">[</span><span class="s1">'stimOff_times'</span><span class="p">]</span> <span class="o">=</span> <span class="n">first_front</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s1">'stimOffTrigger_times'</span><span class="p">],</span> <span class="n">out</span><span class="p">[</span><span class="s1">'intervals'</span><span class="p">][:,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">inclusive</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">out</span></div>
 
 </pre></div>
 

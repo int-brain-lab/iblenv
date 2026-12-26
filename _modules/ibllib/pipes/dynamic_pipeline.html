@@ -53,6 +53,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Datasets - Collaboration</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2026_data_release_electra.html">2026 - ElectRA, the electrophysiological atlas of the mouse brain</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2025_data_release_brainwidemap.html">2025 - Brain Wide Map</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2024_data_release_repro_ephys.html">2024 - Reproducible Ephys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2021_data_release_behavior.html">2021 - Behavior</a></li>
@@ -69,8 +70,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../02_installation.html">Installation of IBL Unified Environment</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_structure.html">Get to know the datasets and folder structure</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html">Setting up credentials</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html#Explore-and-download-data-using-the-ONE-api">Explore and download data using the ONE-api</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html">Explore and download data using the ONE-api</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../loading_examples.html">Loading Data</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Miscellaneous</span></p>
@@ -152,6 +152,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">ibllib.io.raw_data_loaders</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">rawio</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">ibllib.io.session_params</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sess_params</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">ibllib.pipes.tasks</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mtasks</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ibllib.pipes.plan</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_external_tasks</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">ibllib.pipes.base_tasks</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">bstasks</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">ibllib.pipes.widefield_tasks</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">wtasks</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">ibllib.pipes.sync_tasks</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">stasks</span>
@@ -654,8 +655,10 @@
     <span class="n">devices</span> <span class="o">=</span> <span class="n">acquisition_description</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'devices'</span><span class="p">,</span> <span class="p">{})</span>
     <span class="n">audio_tasks</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
     <span class="k">if</span> <span class="s1">'microphone'</span> <span class="ow">in</span> <span class="n">devices</span><span class="p">:</span>
-        <span class="p">((</span><span class="n">microphone</span><span class="p">,</span> <span class="n">micro_kwargs</span><span class="p">),)</span> <span class="o">=</span> <span class="n">devices</span><span class="p">[</span><span class="s1">'microphone'</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-        <span class="n">micro_kwargs</span><span class="p">[</span><span class="s1">'device_collection'</span><span class="p">]</span> <span class="o">=</span> <span class="n">micro_kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'collection'</span><span class="p">)</span>
+        <span class="p">((</span><span class="n">microphone</span><span class="p">,</span> <span class="n">micro_info</span><span class="p">),)</span> <span class="o">=</span> <span class="n">devices</span><span class="p">[</span><span class="s1">'microphone'</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="c1"># Rename the collection key without modifying the acquisition description</span>
+        <span class="n">micro_kwargs</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">micro_info</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s1">'collection'</span><span class="p">}</span>
+        <span class="n">micro_kwargs</span><span class="p">[</span><span class="s1">'device_collection'</span><span class="p">]</span> <span class="o">=</span> <span class="n">micro_info</span><span class="p">[</span><span class="s1">'collection'</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">sync_kwargs</span><span class="p">[</span><span class="s1">'sync'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'bpod'</span><span class="p">:</span>
             <span class="n">audio_tasks</span><span class="p">[</span><span class="s1">'AudioRegisterRaw'</span><span class="p">]</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="s1">'AudioRegisterRaw'</span><span class="p">,</span> <span class="p">(</span><span class="n">atasks</span><span class="o">.</span><span class="n">AudioSync</span><span class="p">,),</span> <span class="p">{})(</span>
                 <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span> <span class="o">**</span><span class="n">sync_kwargs</span><span class="p">,</span> <span class="o">**</span><span class="n">micro_kwargs</span><span class="p">,</span> <span class="n">collection</span><span class="o">=</span><span class="n">micro_kwargs</span><span class="p">[</span><span class="s1">'device_collection'</span><span class="p">]</span>
@@ -675,8 +678,10 @@
     <span class="n">wfield_tasks</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
 
     <span class="k">if</span> <span class="s1">'widefield'</span> <span class="ow">in</span> <span class="n">devices</span><span class="p">:</span>
-        <span class="p">((</span><span class="n">_</span><span class="p">,</span> <span class="n">wfield_kwargs</span><span class="p">),)</span> <span class="o">=</span> <span class="n">devices</span><span class="p">[</span><span class="s1">'widefield'</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-        <span class="n">wfield_kwargs</span><span class="p">[</span><span class="s1">'device_collection'</span><span class="p">]</span> <span class="o">=</span> <span class="n">wfield_kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'collection'</span><span class="p">)</span>
+        <span class="p">((</span><span class="n">_</span><span class="p">,</span> <span class="n">wfield_info</span><span class="p">),)</span> <span class="o">=</span> <span class="n">devices</span><span class="p">[</span><span class="s1">'widefield'</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="c1"># Rename the collection key without modifying the acquisition description</span>
+        <span class="n">wfield_kwargs</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">wfield_info</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s1">'collection'</span><span class="p">}</span>
+        <span class="n">wfield_kwargs</span><span class="p">[</span><span class="s1">'device_collection'</span><span class="p">]</span> <span class="o">=</span> <span class="n">wfield_info</span><span class="p">[</span><span class="s1">'collection'</span><span class="p">]</span>
         <span class="n">wfield_tasks</span><span class="p">[</span><span class="s1">'WideFieldRegisterRaw'</span><span class="p">]</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="s1">'WidefieldRegisterRaw'</span><span class="p">,</span> <span class="p">(</span><span class="n">wtasks</span><span class="o">.</span><span class="n">WidefieldRegisterRaw</span><span class="p">,),</span> <span class="p">{})(</span>
             <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span> <span class="o">**</span><span class="n">wfield_kwargs</span>
         <span class="p">)</span>
@@ -697,18 +702,6 @@
         <span class="p">)</span>
 
     <span class="k">return</span> <span class="n">wfield_tasks</span></div>
-
-
-
-<div class="viewcode-block" id="get_mesoscope_tasks">
-<a class="viewcode-back" href="../../../_autosummary/ibllib.pipes.dynamic_pipeline.html#ibllib.pipes.dynamic_pipeline.get_mesoscope_tasks">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">get_mesoscope_tasks</span><span class="p">(</span><span class="n">acquisition_description</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-    <span class="k">if</span> <span class="s1">'mesoscope'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">acquisition_description</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'devices'</span><span class="p">,</span> <span class="p">{}):</span>
-        <span class="k">return</span> <span class="n">OrderedDict</span><span class="p">()</span>
-
-    <span class="kn">import</span><span class="w"> </span><span class="nn">mpci.alyx.pipeline</span>
-    <span class="n">pipe</span> <span class="o">=</span> <span class="n">mpci</span><span class="o">.</span><span class="n">alyx</span><span class="o">.</span><span class="n">pipeline</span><span class="o">.</span><span class="n">make_pipeline</span><span class="p">(</span><span class="n">acquisition_description</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">pipe</span><span class="o">.</span><span class="n">tasks</span></div>
 
 
 
@@ -802,7 +795,10 @@
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    ibllib.pipes.tasks.Pipeline</span>
-<span class="sd">        A task pipeline object.</span>
+<span class="sd">        A task pipeline object. Tasks from other repositories (see</span>
+<span class="sd">        :data:`ibllib.pipes.plan.PLANNERS`) are :class:`ibllib.pipes.spec.TaskSpec` objects, planned</span>
+<span class="sd">        in the environment that runs them. If any of these planners fail, the pipeline</span>
+<span class="sd">        `planner_errors` attribute maps the device to the error message.</span>
 <span class="sd">    """</span>
     <span class="c1"># NB: this pattern is a pattern for dynamic class creation</span>
     <span class="c1"># tasks['SyncPulses'] = type('SyncPulses', (epp.EphysPulses,), {})(session_path=session_path)</span>
@@ -826,7 +822,8 @@
 
     <span class="c1"># Behavior tasks</span>
     <span class="n">behavior_tasks</span> <span class="o">=</span> <span class="n">_get_trials_tasks</span><span class="p">(</span>
-        <span class="n">session_path</span><span class="p">,</span> <span class="n">acquisition_description</span><span class="p">,</span> <span class="n">sync_tasks</span><span class="o">=</span><span class="n">sync_parent_tasks</span><span class="p">,</span> <span class="n">one</span><span class="o">=</span><span class="n">pkwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'one'</span><span class="p">))</span>
+        <span class="n">session_path</span><span class="p">,</span> <span class="n">acquisition_description</span><span class="p">,</span> <span class="n">sync_tasks</span><span class="o">=</span><span class="n">sync_parent_tasks</span><span class="p">,</span> <span class="n">one</span><span class="o">=</span><span class="n">pkwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'one'</span><span class="p">)</span>
+    <span class="p">)</span>
     <span class="n">tasks</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">behavior_tasks</span><span class="p">)</span>
 
     <span class="c1"># Ephys tasks</span>
@@ -845,17 +842,19 @@
     <span class="n">wfield_tasks</span> <span class="o">=</span> <span class="n">get_wfield_tasks</span><span class="p">(</span><span class="n">acquisition_description</span><span class="p">,</span> <span class="n">sync_parent_tasks</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
     <span class="n">tasks</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">wfield_tasks</span><span class="p">)</span>
 
-    <span class="c1"># Mesoscope tasks</span>
-    <span class="n">mesoscope_tasks</span> <span class="o">=</span> <span class="n">get_mesoscope_tasks</span><span class="p">(</span><span class="n">acquisition_description</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-    <span class="n">tasks</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">mesoscope_tasks</span><span class="p">)</span>
-
     <span class="c1"># photometry tasks</span>
     <span class="c1"># photometry_tasks = get_photometry_tasks(acquisition_description, **kwargs)</span>
     <span class="c1"># tasks.update(photometry_tasks)</span>
 
+    <span class="c1"># Tasks from other repositories (e.g. mesoscope), planned as specs in the env that runs them</span>
+    <span class="n">context</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'tasks'</span><span class="p">:</span> <span class="p">[</span><span class="n">t</span><span class="o">.</span><span class="n">to_spec</span><span class="p">()</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tasks</span><span class="o">.</span><span class="n">values</span><span class="p">()]}</span>
+    <span class="n">external_tasks</span><span class="p">,</span> <span class="n">planner_errors</span> <span class="o">=</span> <span class="n">get_external_tasks</span><span class="p">(</span><span class="n">acquisition_description</span><span class="p">,</span> <span class="n">session_path</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">context</span><span class="p">)</span>
+    <span class="n">tasks</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">external_tasks</span><span class="p">)</span>
+
     <span class="c1"># combine: make pipeline and add tasks</span>
     <span class="n">p</span> <span class="o">=</span> <span class="n">mtasks</span><span class="o">.</span><span class="n">Pipeline</span><span class="p">(</span><span class="n">session_path</span><span class="o">=</span><span class="n">session_path</span><span class="p">,</span> <span class="o">**</span><span class="n">pkwargs</span><span class="p">)</span>
     <span class="n">p</span><span class="o">.</span><span class="n">tasks</span> <span class="o">=</span> <span class="n">tasks</span>
+    <span class="n">p</span><span class="o">.</span><span class="n">planner_errors</span> <span class="o">=</span> <span class="n">planner_errors</span>
     <span class="k">return</span> <span class="n">p</span></div>
 
 

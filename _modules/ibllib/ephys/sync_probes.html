@@ -53,6 +53,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Datasets - Collaboration</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2026_data_release_electra.html">2026 - ElectRA, the electrophysiological atlas of the mouse brain</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2025_data_release_brainwidemap.html">2025 - Brain Wide Map</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2024_data_release_repro_ephys.html">2024 - Reproducible Ephys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2021_data_release_behavior.html">2021 - Behavior</a></li>
@@ -69,8 +70,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../02_installation.html">Installation of IBL Unified Environment</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_structure.html">Get to know the datasets and folder structure</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html">Setting up credentials</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html#Explore-and-download-data-using-the-ONE-api">Explore and download data using the ONE-api</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html">Explore and download data using the ONE-api</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../loading_examples.html">Loading Data</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Miscellaneous</span></p>
@@ -126,7 +126,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">iblutil.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">Bunch</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">spikeglx</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">ibllib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">Neuropixel3BSyncFrontsNonMatching</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ibllib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">Neuropixel3BSyncFrontsNonMatching</span><span class="p">,</span> <span class="n">SyncFrontsAnomaly</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ibllib.io.extractors.ephys_fpga</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_sync_fronts</span><span class="p">,</span> <span class="n">get_ibl_sync_map</span>
 
 <span class="n">_logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
@@ -170,7 +170,7 @@
 
 <div class="viewcode-block" id="version3A">
 <a class="viewcode-back" href="../../../_autosummary/ibllib.ephys.sync_probes.html#ibllib.ephys.sync_probes.version3A">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">version3A</span><span class="p">(</span><span class="n">ses_path</span><span class="p">,</span> <span class="n">display</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="s1">'smooth'</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">2.1</span><span class="p">,</span> <span class="n">probe_names</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">version3A</span><span class="p">(</span><span class="n">ses_path</span><span class="p">,</span> <span class="n">display</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="s1">'smooth'</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">2.1</span><span class="p">,</span> <span class="n">probe_names</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">raise_on_anomaly</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    From a session path with _spikeglx_sync arrays extracted, locate ephys files for 3A and</span>
 <span class="sd">     outputs one sync.timestamps.probeN.npy file per acquired probe. By convention the reference</span>
@@ -178,6 +178,13 @@
 <span class="sd">     Assumes the _spikeglx_sync datasets are already extracted from binary data</span>
 <span class="sd">    :param ses_path:</span>
 <span class="sd">    :param type: linear, exact or smooth</span>
+<span class="sd">    :param raise_on_anomaly: if True (default), raise SyncFrontsAnomaly when the</span>
+<span class="sd">     sync_probe_front_times tolerance check fails for a probe, instead of only logging it and</span>
+<span class="sd">     continuing with qc_all=False. No auto-switching between frame2ttl/right_camera is attempted.</span>
+<span class="sd">     Defaults to True (unlike version3B's raise_on_anomaly, which defaults to False): 3A is a</span>
+<span class="sd">     legacy extraction path as of 2026-08-23 -- no ephys recording currently acquired uses 3A</span>
+<span class="sd">     hardware, so an anomaly here should be rare, and if one does occur, raising is the lesser</span>
+<span class="sd">     of the two evils versus letting a bad sync silently land in the database.</span>
 <span class="sd">    :return: bool True on a a successful sync</span>
 <span class="sd">    """</span>
     <span class="n">ephys_files</span> <span class="o">=</span> <span class="n">spikeglx</span><span class="o">.</span><span class="n">glob_ephys_files</span><span class="p">(</span><span class="n">ses_path</span><span class="p">,</span> <span class="n">ext</span><span class="o">=</span><span class="s1">'meta'</span><span class="p">,</span> <span class="n">bin_exists</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
@@ -202,7 +209,7 @@
             <span class="c1"># exits if sync label not found for current probe</span>
             <span class="k">if</span> <span class="n">auxiliary_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sync_map</span><span class="p">:</span>
                 <span class="k">return</span>
-            <span class="n">isync</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">in1d</span><span class="p">(</span><span class="n">sync</span><span class="p">[</span><span class="s1">'channels'</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">sync_map</span><span class="p">[</span><span class="n">auxiliary_name</span><span class="p">]]))</span>
+            <span class="n">isync</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">sync</span><span class="p">[</span><span class="s1">'channels'</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">sync_map</span><span class="p">[</span><span class="n">auxiliary_name</span><span class="p">]]))</span>
             <span class="c1"># only returns syncs if we get fronts for all probes</span>
             <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="o">~</span><span class="n">isync</span><span class="p">):</span>
                 <span class="k">return</span>
@@ -210,9 +217,11 @@
             <span class="n">d</span><span class="p">[</span><span class="s1">'times'</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sync</span><span class="p">[</span><span class="s1">'times'</span><span class="p">][</span><span class="n">isync</span><span class="p">])</span>
         <span class="k">return</span> <span class="n">d</span>
 
+    <span class="n">aux_used</span> <span class="o">=</span> <span class="s1">'frame2ttl'</span>
     <span class="n">d</span> <span class="o">=</span> <span class="n">get_sync_fronts</span><span class="p">(</span><span class="s1">'frame2ttl'</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">d</span><span class="p">:</span>
         <span class="n">_logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">'Ephys sync: frame2ttl not detected on both probes, using camera sync'</span><span class="p">)</span>
+        <span class="n">aux_used</span> <span class="o">=</span> <span class="s1">'right_camera'</span>
         <span class="n">d</span> <span class="o">=</span> <span class="n">get_sync_fronts</span><span class="p">(</span><span class="s1">'right_camera'</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">min</span><span class="p">([</span><span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">d</span><span class="p">[</span><span class="s1">'times'</span><span class="p">]])</span> <span class="o">&gt;</span> <span class="mf">0.2</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'Cameras started before ephys, no sync possible'</span><span class="p">)</span>
@@ -235,6 +244,11 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">timestamps</span><span class="p">,</span> <span class="n">qc</span> <span class="o">=</span> <span class="n">sync_probe_front_times</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">times</span><span class="p">[:,</span> <span class="n">ind</span><span class="p">],</span> <span class="n">d</span><span class="o">.</span><span class="n">times</span><span class="p">[:,</span> <span class="n">iref</span><span class="p">],</span> <span class="n">sr</span><span class="p">,</span> <span class="n">display</span><span class="o">=</span><span class="n">display</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">type</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="n">tol</span><span class="p">)</span>
             <span class="n">qc_all</span> <span class="o">&amp;=</span> <span class="n">qc</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">qc</span><span class="p">:</span>
+                <span class="n">probe_name</span> <span class="o">=</span> <span class="n">ephys_file</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+                <span class="n">_logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">ses_path</span><span class="si">}</span><span class="s1"> probe </span><span class="si">{</span><span class="n">probe_name</span><span class="si">}</span><span class="s1">: sync anomaly using aux channel "</span><span class="si">{</span><span class="n">aux_used</span><span class="si">}</span><span class="s1">"'</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">raise_on_anomaly</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="n">SyncFrontsAnomaly</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">ses_path</span><span class="si">}</span><span class="s1"> probe </span><span class="si">{</span><span class="n">probe_name</span><span class="si">}</span><span class="s1">: aux channel "</span><span class="si">{</span><span class="n">aux_used</span><span class="si">}</span><span class="s1">"'</span><span class="p">)</span>
         <span class="n">out_files</span> <span class="o">=</span> <span class="n">_save_timestamps_npy</span><span class="p">(</span><span class="n">ephys_file</span><span class="p">,</span> <span class="n">timestamps</span><span class="p">,</span> <span class="n">sr</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">qc_all</span><span class="p">,</span> <span class="n">out_files</span></div>
 
@@ -242,7 +256,7 @@
 
 <div class="viewcode-block" id="version3B">
 <a class="viewcode-back" href="../../../_autosummary/ibllib.ephys.sync_probes.html#ibllib.ephys.sync_probes.version3B">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">version3B</span><span class="p">(</span><span class="n">ses_path</span><span class="p">,</span> <span class="n">display</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">2.5</span><span class="p">,</span> <span class="n">probe_names</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">version3B</span><span class="p">(</span><span class="n">ses_path</span><span class="p">,</span> <span class="n">display</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">2.5</span><span class="p">,</span> <span class="n">probe_names</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">raise_on_anomaly</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    From a session path with _spikeglx_sync arrays extracted, locate ephys files for 3A and</span>
 <span class="sd">     outputs one sync.timestamps.probeN.npy file per acquired probe. By convention the reference</span>
@@ -252,6 +266,9 @@
 <span class="sd">    :param type: linear, exact or smooth</span>
 <span class="sd">    :param probe_names: by default will rglob all probes in the directory. If specified, this will filter</span>
 <span class="sd">     the probes on which to perform the synchronisation, defaults to None, optional</span>
+<span class="sd">    :param raise_on_anomaly: if True, raise SyncFrontsAnomaly when a classifiable raw-pulse</span>
+<span class="sd">     pathology (dropped_edges / duplicate_burst / single_edge_glitch) is found on the probe or</span>
+<span class="sd">     reference channel, instead of only logging it and continuing with qc_all=False (default).</span>
 <span class="sd">    :return: None</span>
 <span class="sd">    """</span>
     <span class="n">DEFAULT_TYPE</span> <span class="o">=</span> <span class="s1">'smooth'</span>
@@ -296,6 +313,14 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="n">qcdiff</span><span class="p">:</span>
             <span class="n">qc_all</span> <span class="o">=</span> <span class="kc">False</span>
             <span class="n">type_probe</span> <span class="o">=</span> <span class="nb">type</span> <span class="ow">or</span> <span class="s1">'exact'</span>
+            <span class="c1"># _check_diff_3b filters to rising edges only (polarities == 1); match that here so</span>
+            <span class="c1"># the diagnosis is computed on the same front subset that triggered the anomaly.</span>
+            <span class="n">label</span> <span class="o">=</span> <span class="n">classify_sync_anomaly</span><span class="p">(</span><span class="n">sync_probe</span><span class="o">.</span><span class="n">times</span><span class="p">[</span><span class="n">sync_probe</span><span class="o">.</span><span class="n">polarities</span> <span class="o">==</span> <span class="mi">1</span><span class="p">])</span> <span class="ow">or</span> <span class="n">classify_sync_anomaly</span><span class="p">(</span>
+                <span class="n">sync_nidq</span><span class="o">.</span><span class="n">times</span><span class="p">[</span><span class="n">sync_nidq</span><span class="o">.</span><span class="n">polarities</span> <span class="o">==</span> <span class="mi">1</span><span class="p">]</span>
+            <span class="p">)</span>
+            <span class="n">_logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">ses_path</span><span class="si">}</span><span class="s1"> probe </span><span class="si">{</span><span class="n">ef</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s1">: sync anomaly detected: </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">raise_on_anomaly</span> <span class="ow">and</span> <span class="n">label</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">SyncFrontsAnomaly</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">ses_path</span><span class="si">}</span><span class="s1"> probe </span><span class="si">{</span><span class="n">ef</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s1">: </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">type_probe</span> <span class="o">=</span> <span class="nb">type</span> <span class="ow">or</span> <span class="n">DEFAULT_TYPE</span>
         <span class="n">timestamps</span><span class="p">,</span> <span class="n">qc</span> <span class="o">=</span> <span class="n">sync_probe_front_times</span><span class="p">(</span>
@@ -402,6 +427,62 @@
     <span class="n">timestamps</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*=</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">(</span><span class="n">sr</span><span class="p">)</span>
     <span class="n">np</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">file_ts</span><span class="p">,</span> <span class="n">timestamps</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">[</span><span class="n">file_sync</span><span class="p">,</span> <span class="n">file_ts</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="classify_sync_anomaly">
+<a class="viewcode-back" href="../../../_autosummary/ibllib.ephys.sync_probes.html#ibllib.ephys.sync_probes.classify_sync_anomaly">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">classify_sync_anomaly</span><span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">block</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">burst_factor</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">glitch_abs_thresh</span><span class="o">=</span><span class="mf">0.005</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Classify a raw-pulse pathology from a single channel's front times, independent of</span>
+<span class="sd">    whichever knot representation ('smooth'/'exact') ends up chosen downstream.</span>
+
+<span class="sd">    Three independent checks, in order of precedence:</span>
+
+<span class="sd">    - ``dropped_edges``: a sustained pulse-rate change (block-median inter-pulse interval</span>
+<span class="sd">      drifts more than 30% from the global median, and stays drifted through to the end --</span>
+<span class="sd">      not a transient blip). Typically real edges dropped partway through the recording.</span>
+<span class="sd">    - ``duplicate_burst``: an inter-pulse interval far shorter than nominal (&lt; ``burst_factor``</span>
+<span class="sd">      times the median). Typically a bounced/double-triggered edge.</span>
+<span class="sd">    - ``single_edge_glitch``: one isolated interval deviating from the median by more than</span>
+<span class="sd">      ``glitch_abs_thresh`` in absolute terms (not relative -- real cases found this way</span>
+<span class="sd">      ranged from 2.4% to 28% of the nominal period, too variable for a relative threshold).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    times : array_like</span>
+<span class="sd">        Front times (seconds) of a single channel, one polarity.</span>
+<span class="sd">    block : int</span>
+<span class="sd">        Number of consecutive intervals averaged per block for the `dropped_edges` check.</span>
+<span class="sd">    burst_factor : float</span>
+<span class="sd">        Fraction of the median interval below which an interval is flagged as a burst.</span>
+<span class="sd">    glitch_abs_thresh : float</span>
+<span class="sd">        Absolute deviation (seconds) from the median interval above which a single interval</span>
+<span class="sd">        is flagged as an isolated glitch.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str or None</span>
+<span class="sd">        One of 'dropped_edges', 'duplicate_burst', 'single_edge_glitch', or None (clean).</span>
+<span class="sd">    """</span>
+    <span class="n">dt</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">times</span><span class="p">))</span>
+    <span class="n">med</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">dt</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">med</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="k">if</span> <span class="n">dt</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;=</span> <span class="n">block</span> <span class="o">*</span> <span class="mi">3</span><span class="p">:</span>
+        <span class="n">block_med</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">dt</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">block</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dt</span><span class="o">.</span><span class="n">size</span> <span class="o">-</span> <span class="n">block</span><span class="p">,</span> <span class="n">block</span><span class="p">)])</span>
+        <span class="n">bad</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">block_med</span> <span class="o">-</span> <span class="n">med</span><span class="p">)</span> <span class="o">/</span> <span class="n">med</span> <span class="o">&gt;</span> <span class="mf">0.3</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">bad</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">bad</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">block_med</span><span class="p">)</span> <span class="o">-</span> <span class="mi">2</span><span class="p">:</span>  <span class="c1"># sustained to the end, not a blip</span>
+            <span class="k">return</span> <span class="s1">'dropped_edges'</span>
+
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">dt</span> <span class="o">&lt;</span> <span class="n">burst_factor</span> <span class="o">*</span> <span class="n">med</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s1">'duplicate_burst'</span>
+
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">dt</span> <span class="o">-</span> <span class="n">med</span><span class="p">))</span> <span class="o">&gt;</span> <span class="n">glitch_abs_thresh</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s1">'single_edge_glitch'</span>
+
+    <span class="k">return</span> <span class="kc">None</span></div>
+
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_diff_3b</span><span class="p">(</span><span class="n">sync</span><span class="p">):</span>

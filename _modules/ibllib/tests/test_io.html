@@ -53,6 +53,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Datasets - Collaboration</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2026_data_release_electra.html">2026 - ElectRA, the electrophysiological atlas of the mouse brain</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2025_data_release_brainwidemap.html">2025 - Brain Wide Map</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2024_data_release_repro_ephys.html">2024 - Reproducible Ephys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2021_data_release_behavior.html">2021 - Behavior</a></li>
@@ -69,8 +70,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../02_installation.html">Installation of IBL Unified Environment</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_structure.html">Get to know the datasets and folder structure</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html">Setting up credentials</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html#Explore-and-download-data-using-the-ONE-api">Explore and download data using the ONE-api</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html">Explore and download data using the ONE-api</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../loading_examples.html">Loading Data</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Miscellaneous</span></p>
@@ -302,6 +302,25 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">assertTrue</span><span class="p">(</span><span class="n">data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">assertIsNone</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">load_encoder_trial_info</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="s1">'empty'</span><span class="p">)))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">assertIsNone</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">load_encoder_trial_info</span><span class="p">(</span><span class="kc">None</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="TestsRawDataLoaders.test_load_encoder_positions_non_numeric_value">
+<a class="viewcode-back" href="../../../_autosummary/ibllib.tests.test_io.html#ibllib.tests.test_io.TestsRawDataLoaders.test_load_encoder_positions_non_numeric_value">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">test_load_encoder_positions_non_numeric_value</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""A row with a non-numeric value in the encoder positions file is dropped, on pandas 2 and 3.</span>
+
+<span class="sd">        pandas reads a column that contains text as object dtype (pandas 2) or as str dtype</span>
+<span class="sd">        (pandas 3). In both cases the wheel loader should convert the column to numbers and drop</span>
+<span class="sd">        the row that can't be converted.</span>
+<span class="sd">        """</span>
+        <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'1000000 0 '</span><span class="p">,</span> <span class="s1">'11000000 -1 '</span><span class="p">,</span> <span class="s1">'corrupt -2 '</span><span class="p">,</span> <span class="s1">'21000000 -3 '</span><span class="p">,</span> <span class="s1">'31000000 -4 '</span><span class="p">]</span>
+        <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">tdir</span><span class="p">:</span>
+            <span class="n">file_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">tdir</span><span class="p">)</span><span class="o">.</span><span class="n">joinpath</span><span class="p">(</span><span class="s1">'_iblrig_encoderPositions.raw.ssv'</span><span class="p">)</span>
+            <span class="n">file_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s1">'</span><span class="se">\n</span><span class="s1">'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">+</span> <span class="s1">'</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">_load_encoder_positions_file_ge5</span><span class="p">(</span><span class="n">file_path</span><span class="p">)</span>
+        <span class="c1"># the corrupt row is removed and the timestamps are numbers</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_array_equal</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'re_ts'</span><span class="p">],</span> <span class="p">[</span><span class="mf">1e6</span><span class="p">,</span> <span class="mf">11e6</span><span class="p">,</span> <span class="mf">21e6</span><span class="p">,</span> <span class="mf">31e6</span><span class="p">])</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_array_equal</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'re_pos'</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">3</span><span class="p">,</span> <span class="o">-</span><span class="mi">4</span><span class="p">])</span></div>
 
 
 <div class="viewcode-block" id="TestsRawDataLoaders.test_load_camera_ssv_times">

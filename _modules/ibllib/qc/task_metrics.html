@@ -53,6 +53,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Datasets - Collaboration</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2026_data_release_electra.html">2026 - ElectRA, the electrophysiological atlas of the mouse brain</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2025_data_release_brainwidemap.html">2025 - Brain Wide Map</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2024_data_release_repro_ephys.html">2024 - Reproducible Ephys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/2021_data_release_behavior.html">2021 - Behavior</a></li>
@@ -69,8 +70,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../02_installation.html">Installation of IBL Unified Environment</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_structure.html">Get to know the datasets and folder structure</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html">Setting up credentials</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html#Explore-and-download-data-using-the-ONE-api">Explore and download data using the ONE-api</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebooks_external/data_download.html">Explore and download data using the ONE-api</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../loading_examples.html">Loading Data</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Miscellaneous</span></p>
@@ -185,9 +185,24 @@
 
 <span class="n">_log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
-<span class="c1"># todo the 2 followint parameters should be read from the task parameters for each session</span>
-<span class="n">ITI_DELAY_SECS</span> <span class="o">=</span> <span class="mf">0.5</span>
+<span class="n">ITI_DELAY_SECS</span> <span class="o">=</span> <span class="mf">1.0</span>
+<span class="sd">"""float: The intended inter-trial interval (ITI) duration in seconds.</span>
+
+<span class="sd">NB: Prior to iblrig v8.30.0 (`ITI_FIX_VERSION`) the actual ITI was ~1-1.5 s (&lt; v8.0.0), ~1.5 s</span>
+<span class="sd">(v8.0.0 - v8.15.5) and ~0.5 s (v8.15.6 - v8.29). These sessions are expected to fail</span>
+<span class="sd">`check_iti_delays`. Use `get_iti_delay_secs` to determine the intended ITI of a given session.</span>
+<span class="sd">"""</span>
 <span class="n">FEEDBACK_NOGO_DELAY_SECS</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="n">ITI_FIX_VERSION</span> <span class="o">=</span> <span class="n">version</span><span class="o">.</span><span class="n">Version</span><span class="p">(</span><span class="s1">'8.30.0'</span><span class="p">)</span>
+<span class="sd">"""packaging.version.Version: The iblrig version from which the ITI duration equals ITI_DELAY_SECS.</span>
+
+<span class="sd">From this version the 'exit_state' lasts 0.5 s and the host computer waits for the remainder of</span>
+<span class="sd">the ITI_DELAY_SECS task parameter before starting the next trial. Habituation trials also end with</span>
+<span class="sd">the 'hide_stim' and 'exit_state' states.</span>
+<span class="sd">"""</span>
+<span class="c1"># The maximum plausible wheel velocity in radians per second. The fastest velocity in 658 sessions</span>
+<span class="c1"># acquired with Timeline (cortexlab, 2023-2026) was 26 rad/s</span>
+<span class="n">WHEEL_MAX_VELOCITY</span> <span class="o">=</span> <span class="mi">50</span>
 
 <span class="n">BWM_CRITERIA</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s1">'default'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'PASS'</span><span class="p">:</span> <span class="mf">0.99</span><span class="p">,</span> <span class="s1">'WARNING'</span><span class="p">:</span> <span class="mf">0.90</span><span class="p">,</span> <span class="s1">'FAIL'</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>  <span class="c1"># Note: WARNING was 0.95 prior to Aug 2022</span>
@@ -206,6 +221,46 @@
     <span class="s1">'iti_delays'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'NOT_SET'</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
     <span class="s1">'passed_trial_checks'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'NOT_SET'</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
 <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_iblrig_version</span><span class="p">(</span><span class="n">settings</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">version</span><span class="o">.</span><span class="n">Version</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the iblrig version from the task settings, or 0.0.0 if missing or invalid."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">((</span><span class="n">settings</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'IBLRIG_VERSION'</span><span class="p">)</span> <span class="ow">or</span> <span class="s1">'0.0.0'</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">version</span><span class="o">.</span><span class="n">InvalidVersion</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">version</span><span class="o">.</span><span class="n">Version</span><span class="p">(</span><span class="s1">'0.0.0'</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="get_iti_delay_secs">
+<a class="viewcode-back" href="../../../_autosummary/ibllib.qc.task_metrics.html#ibllib.qc.task_metrics.get_iti_delay_secs">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_iti_delay_secs</span><span class="p">(</span><span class="n">settings</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Return the intended inter-trial interval (ITI) duration for a session.</span>
+
+<span class="sd">    The ITI is the period between stimulus offset and the start of the next trial.  From iblrig</span>
+<span class="sd">    v8.30.0 (`ITI_FIX_VERSION`) the ITI equals the ITI_DELAY_SECS task parameter (1 s by default).</span>
+
+<span class="sd">    Before this the ITI_DELAY_SECS parameter did not determine the ITI duration (see the Alyx data</span>
+<span class="sd">    notices 'Incorrect ITI (1.5s)' and 'Incorrect ITI (0.5s)'). The intended ITI of these sessions</span>
+<span class="sd">    is 1 s, or ITI_DELAY_SECS if longer (i.e. 1.5 s for imagingChoiceWorld). As the actual ITI</span>
+<span class="sd">    differs, these sessions are expected to fail `check_iti_delays`.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    settings : dict</span>
+<span class="sd">        The task settings.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    float</span>
+<span class="sd">        The intended ITI in seconds.</span>
+<span class="sd">    """</span>
+    <span class="n">iti_delay_secs</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="n">settings</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'ITI_DELAY_SECS'</span><span class="p">)</span> <span class="ow">or</span> <span class="n">ITI_DELAY_SECS</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">_iblrig_version</span><span class="p">(</span><span class="n">settings</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">ITI_FIX_VERSION</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">iti_delay_secs</span>
+    <span class="c1"># ITI_DELAY_SECS was 1 s (v8.0.0 - v8.15.5) or 0.5 s (v8.15.6 - v8.29) for a 1 s ITI</span>
+    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="n">ITI_DELAY_SECS</span><span class="p">,</span> <span class="n">iti_delay_secs</span><span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="compute_session_status_from_dict">
@@ -394,8 +449,10 @@
             <span class="n">photodiode</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">extractor</span><span class="o">.</span><span class="n">frame_ttls</span><span class="p">,</span>
             <span class="n">audio</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">extractor</span><span class="o">.</span><span class="n">audio_ttls</span><span class="p">,</span>
             <span class="n">re_encoding</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">extractor</span><span class="o">.</span><span class="n">wheel_encoding</span> <span class="ow">or</span> <span class="s1">'X1'</span><span class="p">,</span>
+            <span class="n">wheel_sample_rate</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">extractor</span><span class="p">,</span> <span class="s1">'wheel_sample_rate'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
             <span class="n">min_qt</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">extractor</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'QUIESCENT_PERIOD'</span><span class="p">)</span> <span class="ow">or</span> <span class="mf">0.2</span><span class="p">,</span>
             <span class="n">audio_output</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">extractor</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'device_sound'</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'OUTPUT'</span><span class="p">,</span> <span class="s1">'unknown'</span><span class="p">),</span>
+            <span class="n">iti_delay_secs</span><span class="o">=</span><span class="n">get_iti_delay_secs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">extractor</span><span class="o">.</span><span class="n">settings</span><span class="p">),</span>
         <span class="p">)</span></div>
 
 
@@ -582,11 +639,18 @@
             <span class="s1">'firstMovement_times'</span><span class="p">:</span> <span class="n">spec</span><span class="o">.</span><span class="n">QC</span><span class="o">.</span><span class="n">NOT_SET</span><span class="p">,</span>
         <span class="p">}</span>
         <span class="n">reward_checks</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s1">'_</span><span class="si">{</span><span class="n">namespace</span><span class="si">}</span><span class="s1">_reward_volumes'</span><span class="p">,</span> <span class="sa">f</span><span class="s1">'_</span><span class="si">{</span><span class="n">namespace</span><span class="si">}</span><span class="s1">_reward_volume_set'</span><span class="p">)</span>
-        <span class="n">trials_table_outcomes</span><span class="p">[</span><span class="s1">'rewardVolume'</span><span class="p">]:</span> <span class="n">TaskQC</span><span class="o">.</span><span class="n">overall_outcome</span><span class="p">((</span><span class="n">outcomes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">QC</span><span class="o">.</span><span class="n">NOT_SET</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">reward_checks</span><span class="p">))</span>
+        <span class="n">trials_table_outcomes</span><span class="p">[</span><span class="s1">'rewardVolume'</span><span class="p">]</span> <span class="o">=</span> <span class="n">TaskQC</span><span class="o">.</span><span class="n">overall_outcome</span><span class="p">((</span><span class="n">outcomes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">QC</span><span class="o">.</span><span class="n">NOT_SET</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">reward_checks</span><span class="p">))</span>
         <span class="n">dataset_outcomes</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s1">'_ibl_trials.stimOff_times'</span><span class="p">:</span> <span class="n">outcomes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="sa">f</span><span class="s1">'_</span><span class="si">{</span><span class="n">namespace</span><span class="si">}</span><span class="s1">_stimOff_delays'</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">QC</span><span class="o">.</span><span class="n">NOT_SET</span><span class="p">),</span>
             <span class="s1">'_ibl_trials.table'</span><span class="p">:</span> <span class="n">trials_table_outcomes</span><span class="p">,</span>
         <span class="p">}</span>
+        <span class="c1"># Checks decorated with `ibllib.qc.base.return_qc_datasets`: map each dataset to the</span>
+        <span class="c1"># outcomes of the checks that assess it (the dataset QC is the worst of these)</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">check</span> <span class="ow">in</span> <span class="n">TaskQC</span><span class="o">.</span><span class="n">_get_checks</span><span class="p">(</span><span class="o">...</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">key</span> <span class="o">:=</span> <span class="sa">f</span><span class="s1">'_</span><span class="si">{</span><span class="n">namespace</span><span class="si">}</span><span class="s1">_</span><span class="si">{</span><span class="n">name</span><span class="p">[</span><span class="mi">6</span><span class="p">:]</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">outcomes</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">for</span> <span class="n">dataset</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">check</span><span class="p">,</span> <span class="s1">'datasets'</span><span class="p">,</span> <span class="p">[]):</span>
+                <span class="n">dataset_outcomes</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">PurePosixPath</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span><span class="o">.</span><span class="n">stem</span><span class="p">,</span> <span class="p">{})[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">outcomes</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
         <span class="k">return</span> <span class="n">dataset_outcomes</span></div>
 </div>
 
@@ -616,9 +680,9 @@
         <span class="n">passed</span> <span class="o">=</span> <span class="p">{}</span>
 
         <span class="c1"># Modify criteria based on version</span>
-        <span class="n">ver</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">extractor</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'IBLRIG_VERSION'</span><span class="p">,</span> <span class="s1">''</span><span class="p">)</span> <span class="ow">or</span> <span class="s1">'0.0.0'</span>
-        <span class="n">is_v8</span> <span class="o">=</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">ver</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s1">'8.0.0'</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">criteria</span><span class="p">[</span><span class="s1">'_task_iti_delays'</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'PASS'</span><span class="p">:</span> <span class="mf">0.99</span><span class="p">,</span> <span class="s1">'WARNING'</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span> <span class="k">if</span> <span class="n">is_v8</span> <span class="k">else</span> <span class="p">{</span><span class="s1">'NOT_SET'</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span>
+        <span class="n">rig_version</span> <span class="o">=</span> <span class="n">_iblrig_version</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">extractor</span><span class="o">.</span><span class="n">settings</span><span class="p">)</span>
+        <span class="n">is_v8</span> <span class="o">=</span> <span class="n">rig_version</span> <span class="o">&gt;=</span> <span class="n">version</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s1">'8.0.0'</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">criteria</span><span class="p">[</span><span class="n">prefix</span> <span class="o">+</span> <span class="s1">'iti_delays'</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'PASS'</span><span class="p">:</span> <span class="mf">0.99</span><span class="p">,</span> <span class="s1">'WARNING'</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span> <span class="k">if</span> <span class="n">is_v8</span> <span class="k">else</span> <span class="p">{</span><span class="s1">'NOT_SET'</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span>
 
         <span class="c1"># Check all reward volumes == 3.0ul</span>
         <span class="n">check</span> <span class="o">=</span> <span class="n">prefix</span> <span class="o">+</span> <span class="s1">'reward_volumes'</span>
@@ -690,12 +754,20 @@
         <span class="n">metrics</span><span class="p">[</span><span class="n">check</span><span class="p">]</span> <span class="o">=</span> <span class="n">metric</span>
 
         <span class="c1"># Check that the period of gray screen between stim off and the start of the next trial is</span>
-        <span class="c1"># 1s +/- 10%.</span>
+        <span class="c1"># 1s +/- 10%. Prior to iblrig v8.30.0 the grey screen period was a 1 s state at the start</span>
+        <span class="c1"># of each trial so the next trial's stimulus onset is used. From v8.30.0 the trial ends</span>
+        <span class="c1"># with this period and its duration is defined by the ITI_DELAY_SECS task parameter, as in</span>
+        <span class="c1"># trainingChoiceWorld (see `check_iti_delays`).</span>
         <span class="n">check</span> <span class="o">=</span> <span class="n">prefix</span> <span class="o">+</span> <span class="s1">'iti_delays'</span>
-        <span class="n">iti</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">roll</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'stimOn_times'</span><span class="p">],</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="n">data</span><span class="p">[</span><span class="s1">'stimOff_times'</span><span class="p">])[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-        <span class="n">metric</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">nan_to_num</span><span class="p">(</span><span class="n">iti</span><span class="p">,</span> <span class="n">nan</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">]</span> <span class="o">-</span> <span class="mf">1.0</span>
-        <span class="n">passed</span><span class="p">[</span><span class="n">check</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">metric</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mf">0.1</span>
-        <span class="n">passed</span><span class="p">[</span><span class="n">check</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+        <span class="k">if</span> <span class="n">rig_version</span> <span class="o">&gt;=</span> <span class="n">ITI_FIX_VERSION</span><span class="p">:</span>
+            <span class="n">iti_delay_secs</span> <span class="o">=</span> <span class="n">get_iti_delay_secs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">extractor</span><span class="o">.</span><span class="n">settings</span><span class="p">)</span>
+            <span class="n">iti</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'intervals'</span><span class="p">][</span><span class="mi">1</span><span class="p">:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">data</span><span class="p">[</span><span class="s1">'stimOff_times'</span><span class="p">][:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">iti_delay_secs</span> <span class="o">=</span> <span class="n">ITI_DELAY_SECS</span>
+            <span class="n">iti</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">roll</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'stimOn_times'</span><span class="p">],</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="n">data</span><span class="p">[</span><span class="s1">'stimOff_times'</span><span class="p">])[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">metric</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">nan_to_num</span><span class="p">(</span><span class="n">iti</span><span class="p">,</span> <span class="n">nan</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">]</span> <span class="o">-</span> <span class="n">iti_delay_secs</span>
+        <span class="n">passed</span><span class="p">[</span><span class="n">check</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">metric</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">iti_delay_secs</span> <span class="o">/</span> <span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">passed</span><span class="p">[</span><span class="n">check</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>  <span class="c1"># Last trial is not counted</span>
         <span class="n">metrics</span><span class="p">[</span><span class="n">check</span><span class="p">]</span> <span class="o">=</span> <span class="n">metric</span>
 
         <span class="c1"># Check stim on go cue delay</span>
@@ -864,16 +936,18 @@
     <span class="n">data</span><span class="p">,</span> <span class="n">subtract_pauses</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">iti_delay_secs</span><span class="o">=</span><span class="n">ITI_DELAY_SECS</span><span class="p">,</span> <span class="n">feedback_nogo_delay_secs</span><span class="o">=</span><span class="n">FEEDBACK_NOGO_DELAY_SECS</span><span class="p">,</span> <span class="o">**</span><span class="n">_</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Check the open-loop grey screen period is approximately 1 second.</span>
+<span class="sd">    Check the open-loop grey screen period is approximately the expected ITI duration.</span>
 
 <span class="sd">    Check that the period of grey screen between stim off and the start of the next trial is</span>
-<span class="sd">    1s +/- 10%.  If the trial was paused during this time, the check will account for that</span>
+<span class="sd">    `iti_delay_secs` +/- 10%.  If the trial was paused during this time, the check will account</span>
+<span class="sd">    for that. For no-go trials the stimulus offset occurs at the start of the no-go feedback period,</span>
+<span class="sd">    so `feedback_nogo_delay_secs` is also subtracted.</span>
 
 <span class="sd">    Metric:</span>
-<span class="sd">        M = stimOff (n) - trialStart (n+1) - 1.</span>
+<span class="sd">        M = trialStart (n+1) - stimOff (n) - iti_delay_secs</span>
 
 <span class="sd">    Criterion:</span>
-<span class="sd">        |M| &lt; 0.1</span>
+<span class="sd">        |M| &lt; iti_delay_secs / 10</span>
 
 <span class="sd">    Units:</span>
 <span class="sd">        seconds [s]</span>
@@ -881,10 +955,15 @@
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    data : dict</span>
-<span class="sd">        Trial data with keys ('stimOff_times', 'intervals', 'pause_duration').</span>
+<span class="sd">        Trial data with keys ('stimOff_times', 'intervals', 'pause_duration', 'choice').</span>
 <span class="sd">    subtract_pauses: bool</span>
 <span class="sd">        If True, account for experimenter-initiated pauses between trials; if False, trials where</span>
 <span class="sd">        the experimenter paused the task may fail this check.</span>
+<span class="sd">    iti_delay_secs : float</span>
+<span class="sd">        The intended ITI duration in seconds (see `get_iti_delay_secs`). NB: Prior to iblrig</span>
+<span class="sd">        v8.30.0 the actual ITI was not 1 s, so these sessions are expected to fail this check.</span>
+<span class="sd">    feedback_nogo_delay_secs : float</span>
+<span class="sd">        The duration of the no-go feedback period in seconds.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -1635,43 +1714,94 @@
 
 <div class="viewcode-block" id="check_wheel_integrity">
 <a class="viewcode-back" href="../../../_autosummary/ibllib.qc.task_metrics.html#ibllib.qc.task_metrics.check_wheel_integrity">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">check_wheel_integrity</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">re_encoding</span><span class="o">=</span><span class="s1">'X1'</span><span class="p">,</span> <span class="n">enc_res</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">_</span><span class="p">):</span>
+<span class="nd">@base</span><span class="o">.</span><span class="n">return_qc_datasets</span><span class="p">([</span><span class="s1">'_ibl_wheel.position.npy'</span><span class="p">,</span> <span class="s1">'_ibl_wheel.timestamps.npy'</span><span class="p">])</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">check_wheel_integrity</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">re_encoding</span><span class="o">=</span><span class="s1">'X1'</span><span class="p">,</span> <span class="n">enc_res</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">wheel_sample_rate</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_velocity</span><span class="o">=</span><span class="n">WHEEL_MAX_VELOCITY</span><span class="p">,</span> <span class="o">**</span><span class="n">_</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Check wheel position sampled at the expected resolution.</span>
 
-<span class="sd">    Check that the difference between wheel position samples is close to the encoder resolution</span>
-<span class="sd">    and that the wheel timestamps strictly increase.</span>
+<span class="sd">    Check that the wheel timestamps strictly increase and that the difference between wheel</span>
+<span class="sd">    position samples is plausible.</span>
+
+<span class="sd">    When the wheel position is extracted from the encoder edges (e.g. FPGA or Bpod), each sample</span>
+<span class="sd">    should differ from the last by one encoder tick. When the encoder is recorded on a DAQ</span>
+<span class="sd">    counter channel that is sampled at a fixed rate (e.g. Timeline), the counter registers every</span>
+<span class="sd">    edge but is only read once per sample, so neighbouring samples may differ by many ticks when</span>
+<span class="sd">    the wheel turns quickly (above one tick per sample, e.g. ~1.5 rad/s with X4 encoding at</span>
+<span class="sd">    1 kHz). In this case the position is still accurate, so instead the wheel velocity between</span>
+<span class="sd">    samples should be physically plausible.</span>
 
 <span class="sd">    Metric:</span>
-<span class="sd">        M = (absolute difference of the positions &lt; 1.5 * encoder resolution)</span>
-<span class="sd">        + 1 if (difference of timestamps &lt;= 0) else 0</span>
+<span class="sd">        Edge extracted:</span>
+<span class="sd">            M = absolute difference of the positions + 1 if (difference of timestamps &lt;= 0) else 0</span>
+<span class="sd">        Counter sampled:</span>
+<span class="sd">            M = absolute velocity between samples, inf if (difference of timestamps &lt;= 0)</span>
 
 <span class="sd">    Criterion:</span>
-<span class="sd">        M ~= 0</span>
+<span class="sd">        Edge extracted: M &lt; 1.5 * encoder resolution</span>
+<span class="sd">        Counter sampled: M &lt; max_velocity</span>
 
 <span class="sd">    Units:</span>
-<span class="sd">        arbitrary (radians, sometimes + 1)</span>
+<span class="sd">        Edge extracted: arbitrary (radians, sometimes + 1)</span>
+<span class="sd">        Counter sampled: radians / second</span>
 
 <span class="sd">    :param data: dict of wheel data with keys ('wheel_timestamps', 'wheel_position')</span>
 <span class="sd">    :param re_encoding: the encoding of the wheel data, X1, X2 or X4</span>
 <span class="sd">    :param enc_res: the rotary encoder resolution (default 1024 ticks per revolution)</span>
-
-<span class="sd">    Notes</span>
-<span class="sd">    -----</span>
-<span class="sd">    - At high velocities some samples are missed due to the scanning frequency of the DAQ.</span>
-<span class="sd">      This checks for more than 1 missing sample in a row (i.e. the difference between samples &gt;= 2)</span>
-
+<span class="sd">    :param wheel_sample_rate: the sample rate in Hz of the DAQ counter channel that recorded the</span>
+<span class="sd">        encoder, or None if the position was extracted from the encoder edges</span>
+<span class="sd">    :param max_velocity: the maximum plausible wheel velocity in radians per second (only used if</span>
+<span class="sd">        wheel_sample_rate is not None)</span>
 <span class="sd">    """</span>
+    <span class="n">pos_check</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'wheel_position'</span><span class="p">]))</span>
+    <span class="n">dt</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'wheel_timestamps'</span><span class="p">])</span>
+    <span class="c1"># Timestamps should be strictly increasing</span>
+    <span class="n">ts_check</span> <span class="o">=</span> <span class="n">dt</span> <span class="o">&lt;=</span> <span class="mf">0.0</span>
+    <span class="k">if</span> <span class="n">wheel_sample_rate</span><span class="p">:</span>
+        <span class="c1"># Counter sampled: the velocity between neighbouring samples should be plausible</span>
+        <span class="n">metric</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">divide</span><span class="p">(</span><span class="n">pos_check</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">full_like</span><span class="p">(</span><span class="n">pos_check</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">),</span> <span class="n">where</span><span class="o">=~</span><span class="n">ts_check</span><span class="p">)</span>
+        <span class="n">passed</span> <span class="o">=</span> <span class="n">metric</span> <span class="o">&lt;</span> <span class="n">max_velocity</span>
+        <span class="k">return</span> <span class="n">metric</span><span class="p">,</span> <span class="n">passed</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">re_encoding</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
         <span class="n">re_encoding</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">re_encoding</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
     <span class="c1"># The expected difference between samples in the extracted units</span>
     <span class="n">resolution</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">/</span> <span class="p">(</span><span class="n">enc_res</span> <span class="ow">or</span> <span class="n">ephys_fpga</span><span class="o">.</span><span class="n">WHEEL_TICKS</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">ephys_fpga</span><span class="o">.</span><span class="n">WHEEL_RADIUS_CM</span> <span class="o">/</span> <span class="n">re_encoding</span>
     <span class="c1"># We expect the difference of neighbouring positions to be close to the resolution</span>
-    <span class="n">pos_check</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'wheel_position'</span><span class="p">]))</span>
-    <span class="c1"># Timestamps should be strictly increasing</span>
-    <span class="n">ts_check</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'wheel_timestamps'</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="mf">0.0</span>
     <span class="n">metric</span> <span class="o">=</span> <span class="n">pos_check</span> <span class="o">+</span> <span class="n">ts_check</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>  <span class="c1"># all values should be close to zero</span>
     <span class="n">passed</span> <span class="o">=</span> <span class="n">metric</span> <span class="o">&lt;</span> <span class="mf">1.5</span> <span class="o">*</span> <span class="n">resolution</span>
+    <span class="k">return</span> <span class="n">metric</span><span class="p">,</span> <span class="n">passed</span></div>
+
+
+
+<div class="viewcode-block" id="check_wheel_discontinuities">
+<a class="viewcode-back" href="../../../_autosummary/ibllib.qc.task_metrics.html#ibllib.qc.task_metrics.check_wheel_discontinuities">[docs]</a>
+<span class="nd">@base</span><span class="o">.</span><span class="n">return_qc_datasets</span><span class="p">([</span><span class="s1">'_ibl_wheel.position.npy'</span><span class="p">,</span> <span class="s1">'_ibl_wheelMoves.intervals.npy'</span><span class="p">,</span> <span class="s1">'_ibl_wheelMoves.peakAmplitude.npy'</span><span class="p">])</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">check_wheel_discontinuities</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">_</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Check the wheel position contains no discontinuities.</span>
+
+<span class="sd">    Check that the wheel never moves a full revolution between neighbouring position samples.</span>
+<span class="sd">    Such jumps are physically implausible and typically result from unaccounted for over- or</span>
+<span class="sd">    underflow of the rotary encoder counter (see</span>
+<span class="sd">    :func:`ibllib.io.raw_daq_loaders.correct_counter_discontinuities`).</span>
+
+<span class="sd">    Metric:</span>
+<span class="sd">        M = absolute difference of neighbouring positions</span>
+
+<span class="sd">    Criterion:</span>
+<span class="sd">        all(M &lt; 2π)</span>
+
+<span class="sd">    Units:</span>
+<span class="sd">        radians</span>
+
+<span class="sd">    :param data: dict of wheel data with keys ('wheel_position')</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Unlike `check_wheel_integrity`, which returns the proportion of passing samples, this is a</span>
+<span class="sd">      session-level check: a single discontinuity fails the session.</span>
+<span class="sd">    """</span>
+    <span class="n">metric</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'wheel_position'</span><span class="p">]))</span>
+    <span class="n">passed</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">metric</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">ephys_fpga</span><span class="o">.</span><span class="n">WHEEL_RADIUS_CM</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">metric</span><span class="p">,</span> <span class="n">passed</span></div>
 
 

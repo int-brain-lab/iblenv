@@ -53,6 +53,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Datasets - Collaboration</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../notebooks_external/2026_data_release_electra.html">2026 - ElectRA, the electrophysiological atlas of the mouse brain</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../notebooks_external/2025_data_release_brainwidemap.html">2025 - Brain Wide Map</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../notebooks_external/2024_data_release_repro_ephys.html">2024 - Reproducible Ephys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../notebooks_external/2021_data_release_behavior.html">2021 - Behavior</a></li>
@@ -69,8 +70,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../02_installation.html">Installation of IBL Unified Environment</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../notebooks_external/data_structure.html">Get to know the datasets and folder structure</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../notebooks_external/data_download.html">Setting up credentials</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../notebooks_external/data_download.html#Explore-and-download-data-using-the-ONE-api">Explore and download data using the ONE-api</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../notebooks_external/data_download.html">Explore and download data using the ONE-api</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../loading_examples.html">Loading Data</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Miscellaneous</span></p>
@@ -118,6 +118,7 @@
 <span></span><span class="sd">"""</span>
 <span class="sd">Classes for manipulating brain atlases, insertions, and coordinates.</span>
 <span class="sd">"""</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">abc</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span><span class="p">,</span> <span class="n">PurePosixPath</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
@@ -135,8 +136,25 @@
 <span class="n">ALLEN_CCF_LANDMARKS_MLAPDV_UM</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'bregma'</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mi">5739</span><span class="p">,</span> <span class="mi">5400</span><span class="p">,</span> <span class="mi">332</span><span class="p">])}</span>
 <span class="sd">"""dict: The ML AP DV voxel coordinates of brain landmarks in the Allen atlas."""</span>
 
+<span class="n">ALLEN_CCF_MIDLINE_ML_UM</span> <span class="o">=</span> <span class="mi">5695</span>
+<span class="sd">"""float: The ML coordinate, relative to the Allen CCF origin (volume index times resolution), of the</span>
+<span class="sd">plane about which the Allen CCF is mirror-symmetric. This is the same at every resolution, and 44 um</span>
+<span class="sd">medial of bregma. The ML index of the midline in a volume of resolution `res_um` is</span>
+<span class="sd">`ALLEN_CCF_MIDLINE_ML_UM / res_um`.</span>
+
+<span class="sd">This value was measured on the Allen volumes, it is not a landmark of the atlas. It is the ML plane</span>
+<span class="sd">that maximizes the overlap of the volume with its mirror image (brain mask and template correlation,</span>
+<span class="sd">sub-voxel search along ML). At the native 10 um resolution the volume (1140 voxels along ML) is exactly</span>
+<span class="sd">symmetric about the plane between voxels 569 and 570, ie. 569.5 * 10 = 5695 um. The 25 and 50 um volumes</span>
+<span class="sd">are resampled from it and agree within a few um, the precision of their voxel grid. The 5700 um often quoted</span>
+<span class="sd">is the same plane in the voxel-edge convention, while the indices here are voxel centres. See</span>
+<span class="sd">https://github.com/int-brain-lab/iblatlas/issues/41."""</span>
+
 <span class="n">PAXINOS_CCF_LANDMARKS_MLAPDV_UM</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'bregma'</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mi">5700</span><span class="p">,</span> <span class="mi">4300</span> <span class="o">+</span> <span class="mi">160</span><span class="p">,</span> <span class="mi">330</span><span class="p">])}</span>
 <span class="sd">"""dict: The ML AP DV voxel coordinates of brain landmarks in the Franklin &amp; Paxinos atlas."""</span>
+
+<span class="n">PAXINOS_CCF_MIDLINE_ML_UM</span> <span class="o">=</span> <span class="mi">5700</span>
+<span class="sd">"""float: The ML coordinate of the midline of the Franklin &amp; Paxinos atlas, which is at bregma."""</span>
 
 <span class="n">S3_BUCKET_IBL</span> <span class="o">=</span> <span class="s1">'ibl-brain-wide-map-public'</span>
 <span class="sd">"""str: The name of the public IBL S3 bucket containing atlas data."""</span>
@@ -310,9 +328,15 @@
 <span class="sd">        Coordinates of the element volume[0, 0, 0] in the coordinate space.</span>
 <span class="sd">    dxyz : array_like, float</span>
 <span class="sd">        Spatial interval of the volume along the 3 dimensions.</span>
+<span class="sd">    affine : array_like, optional</span>
+<span class="sd">        A (3, 3) linear transform, e.g. a rotation, applied around xyz = 0 (Bregma for atlases)</span>
+<span class="sd">        to the regular grid defined by xyz0 and dxyz. The per-axis methods (x2i, xscale, xlim...)</span>
+<span class="sd">        and the dx, x0... attributes raise a ValueError for an axis mixed with others by the transform.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
+<span class="sd">    matrix : numpy.array</span>
+<span class="sd">        The (4, 4) affine matrix mapping volume indices to Cartesian coordinates, xyz = A @ i + t.</span>
 <span class="sd">    xyz0 : numpy.array</span>
 <span class="sd">        The Cartesian coordinates of the element volume[0, 0, 0], i.e. the origin.</span>
 <span class="sd">    x0 : int</span>
@@ -323,12 +347,29 @@
 <span class="sd">        The z-axis origin coordinate of the element volume.</span>
 <span class="sd">    """</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nxyz</span><span class="p">,</span> <span class="n">xyz0</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dxyz</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nxyz</span><span class="p">,</span> <span class="n">xyz0</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dxyz</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">affine</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">dxyz</span><span class="p">):</span>
             <span class="n">dxyz</span> <span class="o">=</span> <span class="p">[</span><span class="n">dxyz</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">x0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">y0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">z0</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">xyz0</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">dx</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dz</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">dxyz</span><span class="p">)</span>
+        <span class="n">affine</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span> <span class="k">if</span> <span class="n">affine</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">affine</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="c1"># xyz = affine @ (i * dxyz + xyz0)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">matrix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">matrix</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="p">:</span><span class="mi">3</span><span class="p">]</span> <span class="o">=</span> <span class="n">affine</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">dxyz</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">matrix</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span> <span class="o">=</span> <span class="n">affine</span> <span class="o">@</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">xyz0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">nx</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ny</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">nz</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">nxyz</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_axis</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">k</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return the (interval, origin) of axis k, if the affine transform does not mix it with others."""</span>
+        <span class="n">others</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span> <span class="o">!=</span> <span class="n">k</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">matrix</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="p">:</span><span class="mi">3</span><span class="p">][</span><span class="n">others</span><span class="p">])</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">matrix</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="n">k</span><span class="p">][</span><span class="n">others</span><span class="p">]):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Axis </span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s1"> is mixed with other axes by the affine transform: use xyz2i and i2xyz.'</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">matrix</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="n">k</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">matrix</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span>
+
+    <span class="n">dx</span> <span class="o">=</span> <span class="nb">property</span><span class="p">(</span><span class="k">lambda</span> <span class="bp">self</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_axis</span><span class="p">(</span><span class="mi">0</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="n">doc</span><span class="o">=</span><span class="s1">'Spatial interval along x.'</span><span class="p">)</span>
+    <span class="n">dy</span> <span class="o">=</span> <span class="nb">property</span><span class="p">(</span><span class="k">lambda</span> <span class="bp">self</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_axis</span><span class="p">(</span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="n">doc</span><span class="o">=</span><span class="s1">'Spatial interval along y.'</span><span class="p">)</span>
+    <span class="n">dz</span> <span class="o">=</span> <span class="nb">property</span><span class="p">(</span><span class="k">lambda</span> <span class="bp">self</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_axis</span><span class="p">(</span><span class="mi">2</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="n">doc</span><span class="o">=</span><span class="s1">'Spatial interval along z.'</span><span class="p">)</span>
+    <span class="n">x0</span> <span class="o">=</span> <span class="nb">property</span><span class="p">(</span><span class="k">lambda</span> <span class="bp">self</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_axis</span><span class="p">(</span><span class="mi">0</span><span class="p">)[</span><span class="mi">1</span><span class="p">],</span> <span class="n">doc</span><span class="o">=</span><span class="s1">'Origin coordinate along x.'</span><span class="p">)</span>
+    <span class="n">y0</span> <span class="o">=</span> <span class="nb">property</span><span class="p">(</span><span class="k">lambda</span> <span class="bp">self</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_axis</span><span class="p">(</span><span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">],</span> <span class="n">doc</span><span class="o">=</span><span class="s1">'Origin coordinate along y.'</span><span class="p">)</span>
+    <span class="n">z0</span> <span class="o">=</span> <span class="nb">property</span><span class="p">(</span><span class="k">lambda</span> <span class="bp">self</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_axis</span><span class="p">(</span><span class="mi">2</span><span class="p">)[</span><span class="mi">1</span><span class="p">],</span> <span class="n">doc</span><span class="o">=</span><span class="s1">'Origin coordinate along z.'</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">dxyz</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -515,13 +556,15 @@
 <span class="sd">            At least one coordinate lies outside of the atlas volume. Change 'mode' input to 'wrap'</span>
 <span class="sd">            to keep these values unchanged, or 'clip' to return the nearest valid indices.</span>
 <span class="sd">        """</span>
-        <span class="n">xyz</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">xyz</span><span class="p">)</span>
-        <span class="n">dt</span> <span class="o">=</span> <span class="nb">int</span> <span class="k">if</span> <span class="nb">round</span> <span class="k">else</span> <span class="nb">float</span>
-        <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">xyz</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dt</span><span class="p">)</span>
-        <span class="n">out</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">x2i</span><span class="p">(</span><span class="n">xyz</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="nb">round</span><span class="o">=</span><span class="nb">round</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">)</span>
-        <span class="n">out</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">y2i</span><span class="p">(</span><span class="n">xyz</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="nb">round</span><span class="o">=</span><span class="nb">round</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">)</span>
-        <span class="n">out</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">z2i</span><span class="p">(</span><span class="n">xyz</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="nb">round</span><span class="o">=</span><span class="nb">round</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">out</span></div>
+        <span class="n">xyz</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">xyz</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">rhs</span> <span class="o">=</span> <span class="p">(</span><span class="n">xyz</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">matrix</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">iii</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_round</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">matrix</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="p">:</span><span class="mi">3</span><span class="p">],</span> <span class="n">rhs</span><span class="p">)</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">xyz</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span> <span class="nb">round</span><span class="o">=</span><span class="nb">round</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">iii</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">iii</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">nxyz</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s1">'clip'</span><span class="p">:</span>
+                <span class="n">iii</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">iii</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">nxyz</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">mode</span> <span class="o">==</span> <span class="s1">'raise'</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"At least one coordinate lies outside of the atlas volume."</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">iii</span></div>
 
 
 <span class="w">    </span><span class="sd">"""Methods indices to distance"""</span>
@@ -600,11 +643,7 @@
 <span class="sd">        """</span>
 
         <span class="n">iii</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">iii</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">iii</span><span class="p">)</span>
-        <span class="n">out</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">i2x</span><span class="p">(</span><span class="n">iii</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>
-        <span class="n">out</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">i2y</span><span class="p">(</span><span class="n">iii</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
-        <span class="n">out</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">i2z</span><span class="p">(</span><span class="n">iii</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
-        <span class="k">return</span> <span class="n">out</span></div>
+        <span class="k">return</span> <span class="n">iii</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">matrix</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="p">:</span><span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">T</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">matrix</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span></div>
 
 
 <span class="w">    </span><span class="sd">"""Methods bounds"""</span>
@@ -661,11 +700,13 @@
 
 <div class="viewcode-block" id="BrainAtlas">
 <a class="viewcode-back" href="../../_autosummary/iblatlas.atlas.html#iblatlas.atlas.BrainAtlas">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">BrainAtlas</span><span class="p">:</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">BrainAtlas</span><span class="p">(</span><span class="n">abc</span><span class="o">.</span><span class="n">ABC</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Objects that holds image, labels and coordinate transforms for a brain Atlas.</span>
 <span class="sd">    Currently this is designed for the AllenCCF at several resolutions,</span>
 <span class="sd">    yet this class can be used for other atlases arises.</span>
+
+<span class="sd">    This is an abstract class: child classes must define the `imidline` property.</span>
 <span class="sd">    """</span>
 
 <span class="w">    </span><span class="sd">"""numpy.array: A 3D image volume."""</span>
@@ -677,8 +718,9 @@
     <span class="n">volumes</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">,</span> <span class="n">label</span><span class="p">,</span> <span class="n">dxyz</span><span class="p">,</span> <span class="n">regions</span><span class="p">,</span> <span class="n">iorigin</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span>
-                 <span class="n">dims2xyz</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="n">xyz2dims</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">]):</span>
+                 <span class="n">dims2xyz</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="n">xyz2dims</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="n">affine</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        self.midline_x: ml coordinate (m) of the midline plane relative to the origin</span>
 <span class="sd">        self.image: image volume (ap, ml, dv)</span>
 <span class="sd">        self.label: label volume (ap, ml, dv)</span>
 <span class="sd">        self.bc: atlas.BrainCoordinate object</span>
@@ -697,10 +739,53 @@
         <span class="c1"># create the coordinate transform object that maps volume indices to real world coordinates</span>
         <span class="n">nxyz</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">image</span><span class="o">.</span><span class="n">shape</span><span class="p">)[</span><span class="bp">self</span><span class="o">.</span><span class="n">dims2xyz</span><span class="p">]</span>
         <span class="n">bc</span> <span class="o">=</span> <span class="n">BrainCoordinates</span><span class="p">(</span><span class="n">nxyz</span><span class="o">=</span><span class="n">nxyz</span><span class="p">,</span> <span class="n">xyz0</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dxyz</span><span class="o">=</span><span class="n">dxyz</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">bc</span> <span class="o">=</span> <span class="n">BrainCoordinates</span><span class="p">(</span><span class="n">nxyz</span><span class="o">=</span><span class="n">nxyz</span><span class="p">,</span> <span class="n">xyz0</span><span class="o">=-</span><span class="n">bc</span><span class="o">.</span><span class="n">i2xyz</span><span class="p">(</span><span class="n">iorigin</span><span class="p">),</span> <span class="n">dxyz</span><span class="o">=</span><span class="n">dxyz</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bc</span> <span class="o">=</span> <span class="n">BrainCoordinates</span><span class="p">(</span><span class="n">nxyz</span><span class="o">=</span><span class="n">nxyz</span><span class="p">,</span> <span class="n">xyz0</span><span class="o">=-</span><span class="n">bc</span><span class="o">.</span><span class="n">i2xyz</span><span class="p">(</span><span class="n">iorigin</span><span class="p">),</span> <span class="n">dxyz</span><span class="o">=</span><span class="n">dxyz</span><span class="p">,</span> <span class="n">affine</span><span class="o">=</span><span class="n">affine</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">surface</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">boundary</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_iorigin</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">iorigin</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">imidline</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        float: The fractional ML index of the volume of the midline, the plane about which the atlas</span>
+<span class="sd">        is mirror-symmetric. Child classes must define it, from the midline of their volume and their resolution.</span>
+<span class="sd">        """</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">midline_x</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        float: The ML coordinate (m) of the midline, the plane about which the atlas is mirror-symmetric.</span>
+
+<span class="sd">        Every atlas must define its midline, see the abstract property `imidline`.</span>
+<span class="sd">        The coordinate is relative to the origin of the atlas coordinate system (x = 0 in `bc`), which is</span>
+<span class="sd">        bregma for the Allen and Paxinos atlases but not necessarily for others. Mirror a point about the</span>
+<span class="sd">        midline with `x' = 2 * midline_x - x`. It follows the resolution, scaling and affine of the atlas</span>
+<span class="sd">        (for an affine mixing the ML axis, this is the midline at the AP and DV of the origin).</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bc</span><span class="o">.</span><span class="n">i2xyz</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">imidline</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_iorigin</span><span class="p">[</span><span class="mi">1</span><span class="p">:]])[</span><span class="mi">0</span><span class="p">])</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_lateralize</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">imidline</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Lateralize a label volume: the regions of the left hemisphere have negative primary keys.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        label : numpy.array</span>
+<span class="sd">            The (ap, ml, dv) label volume of region ids.</span>
+<span class="sd">        imidline : float</span>
+<span class="sd">            The fractional ML index of the midline: the columns on the midline or to its right are</span>
+<span class="sd">            the right hemisphere, the columns left of the midline are negated.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        numpy.array</span>
+<span class="sd">            The label volume, with the ids of the left hemisphere negated.</span>
+<span class="sd">        """</span>
+        <span class="n">right</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="o">&gt;=</span> <span class="n">imidline</span>
+        <span class="k">return</span> <span class="n">label</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">right</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">dtype</span><span class="p">)[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:,</span> <span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">]</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_get_cache_dir</span><span class="p">():</span>
@@ -1591,7 +1676,7 @@
 <a class="viewcode-back" href="../../_autosummary/iblatlas.atlas.html#iblatlas.atlas.AllenAtlas">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">AllenAtlas</span><span class="p">(</span><span class="n">BrainAtlas</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    The Allan Common Coordinate Framework (CCF) brain atlas.</span>
+<span class="sd">    The Allen Common Coordinate Framework (CCF) brain atlas.</span>
 
 <span class="sd">    Instantiates an atlas.BrainAtlas corresponding to the Allen CCF at the given resolution</span>
 <span class="sd">    using the IBL Bregma and coordinate system.</span>
@@ -1616,7 +1701,12 @@
 <span class="sd">    """</span>
     <span class="n">label</span> <span class="o">=</span> <span class="kc">None</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">res_um</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span> <span class="n">scaling</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">mock</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">hist_path</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">imidline</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""float: The fractional ML index of the midline, ALLEN_CCF_MIDLINE_ML_UM whatever the resolution."""</span>
+        <span class="k">return</span> <span class="n">ALLEN_CCF_MIDLINE_ML_UM</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">res_um</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">res_um</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span> <span class="n">scaling</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">mock</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">hist_path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">affine</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Instantiates an atlas.BrainAtlas corresponding to the Allen CCF at the given resolution</span>
 <span class="sd">        using the IBL Bregma and coordinate system.</span>
@@ -1627,6 +1717,9 @@
 <span class="sd">            The Atlas resolution in micrometres; one of 10, 25 or 50um.</span>
 <span class="sd">        scaling : float, numpy.array</span>
 <span class="sd">            Scale factor along ml, ap, dv for squeeze and stretch (default: [1, 1, 1]).</span>
+<span class="sd">        affine : numpy.array</span>
+<span class="sd">            Optional (3, 3) linear transform (e.g. a rotation) applied around Bregma, after the</span>
+<span class="sd">            scaling, to the coordinates of xyz2ccf, ccf2xyz and the label lookups (default: None).</span>
 <span class="sd">        mock : bool</span>
 <span class="sd">            For testing purposes, return atlas object with image comprising zeros.</span>
 <span class="sd">        hist_path : str, pathlib.Path</span>
@@ -1638,7 +1731,8 @@
 <span class="sd">        &gt;&gt;&gt; target_dir = one.cache_dir / AllenAtlas.atlas_rel_path</span>
 <span class="sd">        ... ba = AllenAtlas(hist_path=target_dir)</span>
 <span class="sd">        """</span>
-        <span class="n">LUT_VERSION</span> <span class="o">=</span> <span class="s1">'v01'</span>  <span class="c1"># version 01 is the lateralized version</span>
+        <span class="c1"># version 01 is the lateralized version, split at bregma; version 02 is split at the midline</span>
+        <span class="n">LUT_VERSION</span> <span class="o">=</span> <span class="s1">'v02'</span>
         <span class="n">regions</span> <span class="o">=</span> <span class="n">BrainRegions</span><span class="p">()</span>
         <span class="n">xyz2dims</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>  <span class="c1"># this is the c-contiguous ordering</span>
         <span class="n">dims2xyz</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
@@ -1666,12 +1760,8 @@
             <span class="k">if</span> <span class="ow">not</span> <span class="n">file_label_remap</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
                 <span class="n">label</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_volume</span><span class="p">(</span><span class="n">file_label</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
                 <span class="n">_logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Computing brain atlas annotations lookup table"</span><span class="p">)</span>
-                <span class="c1"># lateralize atlas: for this the regions of the left hemisphere have primary</span>
-                <span class="c1"># keys opposite to to the normal ones</span>
-                <span class="n">lateral</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="n">xyz2dims</span><span class="p">[</span><span class="mi">0</span><span class="p">]])</span>
-                <span class="n">lateral</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">ibregma</span><span class="p">[</span><span class="mi">0</span><span class="p">]))]</span> <span class="o">=</span> <span class="mi">1</span>
-                <span class="n">lateral</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">lateral</span><span class="p">)[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:,</span> <span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">)</span>
-                <span class="n">label</span> <span class="o">=</span> <span class="n">label</span> <span class="o">*</span> <span class="n">lateral</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+                <span class="c1"># lateralize atlas: the regions of the left hemisphere have negative primary keys</span>
+                <span class="n">label</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lateralize</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">imidline</span><span class="p">)</span>
                 <span class="c1"># the 10 um atlas is too big to fit in memory so work by chunks instead</span>
                 <span class="k">if</span> <span class="n">res_um</span> <span class="o">==</span> <span class="mi">10</span><span class="p">:</span>
                     <span class="n">first</span><span class="p">,</span> <span class="n">ncols</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
@@ -1694,7 +1784,7 @@
             <span class="n">label</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_volume</span><span class="p">(</span><span class="n">file_label_remap</span><span class="p">)</span>
             <span class="n">image</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_volume</span><span class="p">(</span><span class="n">hist_path</span><span class="p">)</span>
 
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">label</span><span class="p">,</span> <span class="n">dxyz</span><span class="p">,</span> <span class="n">regions</span><span class="p">,</span> <span class="n">ibregma</span><span class="p">,</span> <span class="n">dims2xyz</span><span class="o">=</span><span class="n">dims2xyz</span><span class="p">,</span> <span class="n">xyz2dims</span><span class="o">=</span><span class="n">xyz2dims</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">label</span><span class="p">,</span> <span class="n">dxyz</span><span class="p">,</span> <span class="n">regions</span><span class="p">,</span> <span class="n">ibregma</span><span class="p">,</span> <span class="n">dims2xyz</span><span class="o">=</span><span class="n">dims2xyz</span><span class="p">,</span> <span class="n">xyz2dims</span><span class="o">=</span><span class="n">xyz2dims</span><span class="p">,</span> <span class="n">affine</span><span class="o">=</span><span class="n">affine</span><span class="p">)</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_read_volume</span><span class="p">(</span><span class="n">file_volume</span><span class="p">:</span> <span class="n">Path</span><span class="p">):</span>
@@ -1895,6 +1985,103 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_pitch_affine</span><span class="p">(</span><span class="n">pitch</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    The (3, 3) affine of a pitch, a right-handed rotation around the ML axis in (ml, ap, dv) order.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    pitch : float</span>
+<span class="sd">        The pitch angle in degrees, positive lifts the nose, ie. the anterior side of the atlas.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    numpy.array</span>
+<span class="sd">        The rotation matrix, to pass as the `affine` of an AllenAtlas.</span>
+<span class="sd">    """</span>
+    <span class="n">a</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">deg2rad</span><span class="p">(</span><span class="n">pitch</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">a</span><span class="p">),</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">a</span><span class="p">)],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">a</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">a</span><span class="p">)]])</span>
+
+
+<div class="viewcode-block" id="Qiu2018Atlas">
+<a class="viewcode-back" href="../../_autosummary/iblatlas.atlas.html#iblatlas.atlas.Qiu2018Atlas">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">Qiu2018Atlas</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">pitch</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    The Qiu 2018 MRI brain atlas, as defined in Pinpoint [1]_.</span>
+
+<span class="sd">    Instantiates the MRITorontoAtlas (same stretch and squeeze, from the average of 12 live p65</span>
+<span class="sd">    mice [2]_), then pitches it around the ML axis and Bregma to level the Bregma-Lambda surface.</span>
+<span class="sd">    The scaling is applied first, then the rotation.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    res_um : {10, 25, 50} int</span>
+<span class="sd">        The Atlas resolution in micrometres; one of 10, 25 or 50um.</span>
+<span class="sd">    pitch : float</span>
+<span class="sd">        The pitch angle in degrees, positive lifts the nose, ie. the anterior side of the atlas</span>
+<span class="sd">        (default: 5, as in Pinpoint).</span>
+<span class="sd">    **kwargs</span>
+<span class="sd">        See AllenAtlas.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    AllenAtlas</span>
+<span class="sd">        An Allen atlas object with the MRI scaling and pitch applied.</span>
+
+<span class="sd">    References</span>
+<span class="sd">    ----------</span>
+<span class="sd">    .. [1] Birman D, et al. (2023). Pinpoint: trajectory planning for multi-probe electrophysiology</span>
+<span class="sd">       and injections in an interactive web-based 3D environment. eLife, reviewed preprint</span>
+<span class="sd">       [doi 10.7554/eLife.91662.1]. Qiu2018Transform: https://github.com/VirtualBrainLab/Pinpoint</span>
+<span class="sd">    .. [2] Qiu, LR, Fernandes, DJ, Szulc-Lerch, KU et al. (2018) Mouse MRI shows brain areas</span>
+<span class="sd">       relatively larger in males emerge before those larger in females. Nat Commun 9, 2615.</span>
+<span class="sd">       [doi 10.1038/s41467-018-04921-2]</span>
+<span class="sd">    """</span>
+    <span class="n">kwargs</span><span class="p">[</span><span class="s1">'affine'</span><span class="p">]</span> <span class="o">=</span> <span class="n">_pitch_affine</span><span class="p">(</span><span class="n">pitch</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">MRITorontoAtlas</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="Dorr2008Atlas">
+<a class="viewcode-back" href="../../_autosummary/iblatlas.atlas.html#iblatlas.atlas.Dorr2008Atlas">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">Dorr2008Atlas</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">pitch</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    The Dorr 2008 MRI brain atlas, as defined in Pinpoint [1]_.</span>
+
+<span class="sd">    Instantiates the NeedlesAtlas (same stretch and squeeze, from the average of 40 post-mortem</span>
+<span class="sd">    p84 mice [2]_), then pitches it around the ML axis and Bregma to level the Bregma-Lambda</span>
+<span class="sd">    surface. The scaling is applied first, then the rotation. The NeedlesAtlas is the same</span>
+<span class="sd">    scaling without the pitch, ie. the legacy IBL Dorr transform of Pinpoint.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    res_um : {10, 25, 50} int</span>
+<span class="sd">        The Atlas resolution in micrometres; one of 10, 25 or 50um.</span>
+<span class="sd">    pitch : float</span>
+<span class="sd">        The pitch angle in degrees, positive lifts the nose, ie. the anterior side of the atlas</span>
+<span class="sd">        (default: 5, as in Pinpoint).</span>
+<span class="sd">    **kwargs</span>
+<span class="sd">        See AllenAtlas.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    AllenAtlas</span>
+<span class="sd">        An Allen atlas object with the MRI scaling and pitch applied.</span>
+
+<span class="sd">    References</span>
+<span class="sd">    ----------</span>
+<span class="sd">    .. [1] Birman D, et al. (2023). Pinpoint: trajectory planning for multi-probe electrophysiology</span>
+<span class="sd">       and injections in an interactive web-based 3D environment. eLife, reviewed preprint</span>
+<span class="sd">       [doi 10.7554/eLife.91662.1]. Dorr2008Transform: https://github.com/VirtualBrainLab/Pinpoint</span>
+<span class="sd">    .. [2] Dorr AE, Lerch JP, Spring S, Kabani N, Henkelman RM (2008). High resolution</span>
+<span class="sd">       three-dimensional brain atlas using an average magnetic resonance image of 40 adult C57Bl/6J</span>
+<span class="sd">       mice. Neuroimage 42(1):60-9. [doi 10.1016/j.neuroimage.2008.03.037]</span>
+<span class="sd">    """</span>
+    <span class="n">kwargs</span><span class="p">[</span><span class="s1">'affine'</span><span class="p">]</span> <span class="o">=</span> <span class="n">_pitch_affine</span><span class="p">(</span><span class="n">pitch</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">NeedlesAtlas</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_download_atlas_allen</span><span class="p">(</span><span class="n">target_file_image</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Download the Allen Atlas from the alleninstitute.org Website.</span>
@@ -1939,6 +2126,11 @@
 
 <span class="w">    </span><span class="sd">"""pathlib.PurePosixPath: The default relative path of the atlas file."""</span>
     <span class="n">atlas_rel_path</span> <span class="o">=</span> <span class="n">PurePosixPath</span><span class="p">(</span><span class="s1">'histology'</span><span class="p">,</span> <span class="s1">'ATLAS'</span><span class="p">,</span> <span class="s1">'Needles'</span><span class="p">,</span> <span class="s1">'FranklinPaxinos'</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">imidline</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""float: The fractional ML index of the midline, PAXINOS_CCF_MIDLINE_ML_UM whatever the resolution."""</span>
+        <span class="k">return</span> <span class="n">PAXINOS_CCF_MIDLINE_ML_UM</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">res_um</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">res_um</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">10</span><span class="p">),</span> <span class="n">scaling</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">mock</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">hist_path</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""The Franklin &amp; Paxinos brain atlas.</span>
@@ -2006,12 +2198,8 @@
             <span class="k">if</span> <span class="ow">not</span> <span class="n">file_label_remap</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
                 <span class="n">label</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_volume</span><span class="p">(</span><span class="n">file_label</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
                 <span class="n">_logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"computing brain atlas annotations lookup table"</span><span class="p">)</span>
-                <span class="c1"># lateralize atlas: for this the regions of the left hemisphere have primary</span>
-                <span class="c1"># keys opposite to to the normal ones</span>
-                <span class="n">lateral</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="n">xyz2dims</span><span class="p">[</span><span class="mi">0</span><span class="p">]])</span>
-                <span class="n">lateral</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">ibregma</span><span class="p">[</span><span class="mi">0</span><span class="p">]))]</span> <span class="o">=</span> <span class="mi">1</span>
-                <span class="n">lateral</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">lateral</span><span class="p">)[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:,</span> <span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">)</span>
-                <span class="n">label</span> <span class="o">=</span> <span class="n">label</span> <span class="o">*</span> <span class="n">lateral</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+                <span class="c1"># lateralize atlas: the regions of the left hemisphere have negative primary keys</span>
+                <span class="n">label</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lateralize</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">imidline</span><span class="p">)</span>
                 <span class="n">_</span><span class="p">,</span> <span class="n">im</span> <span class="o">=</span> <span class="n">ismember</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">regions</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
                 <span class="n">label</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">im</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">uint16</span><span class="p">),</span> <span class="n">label</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
                 <span class="n">np</span><span class="o">.</span><span class="n">savez_compressed</span><span class="p">(</span><span class="n">file_label_remap</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
