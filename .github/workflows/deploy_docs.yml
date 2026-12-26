@@ -6,27 +6,35 @@ on:
         description: "Log level"
         required: true
         default: "warning"
+      one_ref:
+        description: "ONE branch or tag to take the notebooks from"
+        required: false
+        default: "main"
 
 jobs:
   deploy_docs:
     runs-on: ubuntu-latest
+    env:
+      ONE_SAVE_ON_DELETE: false
+      OPENALYX_USER: ${{ vars.ALYX_USER }}
+      OPENALYX_PASSWORD: ${{ secrets.ALYX_PWD }}
     steps:
       - name: Free disk space
         run: |
           echo "Disk space before cleanup:"
           df -h
-          
+
           sudo rm -rf /usr/local/lib/android
           sudo rm -rf /usr/share/dotnet
           sudo rm -rf /opt/ghc
           sudo rm -rf /usr/local/share/boost
           sudo rm -rf /usr/lib/jvm
-      
+
           docker system prune -af || true
-      
+
           echo "Disk space after cleanup:"
           df -h
-          
+
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v1
         with:
@@ -43,13 +51,14 @@ jobs:
         uses: actions/checkout@v3
         with:
           repository: int-brain-lab/ibllib
-          ref: develop
+          ref: docs
           path: ibllib-repo
 
       - name: Checkout ONE-api
         uses: actions/checkout@v3
         with:
           repository: int-brain-lab/one
+          ref: ${{ inputs.one_ref }}
           path: ONE
 
       - name: Checkout iblatlas
@@ -78,6 +87,9 @@ jobs:
           pip install jupyter
 
       - name: ONE setup and build docs
+        env:
+          # OpenCV >= 5.1 does not find the system certificates when streaming videos over https
+          SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
         run: |
           cd docs_gh_pages
           python scripts/one_setup.py
